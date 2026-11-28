@@ -2,7 +2,7 @@
 Das \verb|common| Modul bildet die gemeinsame Grundlage aller übrigen
 Module. Sein Header \verb|common.h| wird praktisch überall eingebunden und
 stellt die grundlegenden Typen und Makros sowie eine Reihe von
-Hilfsfunktionen (Hex-Ausgaben, Prüfsummen, Zustandsnamen, Label-Helfer)
+Hilfsfunktionen (Hex-Ausgaben, Prüfsummen, Zustandsnamen)
 bereit. Über das Makro \verb|UNIT_TEST| wird zwischen dem MCU-Build (bindet
 \verb|hal_port.h| ein) und dem Host-Test-Build umgeschaltet; im Testbau ist
 \verb|STATIC| leer, sodass dateilokale Funktionen testbar werden.
@@ -75,32 +75,6 @@ typedef struct idxa2str_s {
 \end{minted}
 \caption{Lookup-Tabellen \texttt{idx2str\_t} / \texttt{idxa2str\_t}}
 \label{idx2str_t}
-\end{listing}
-
-\subsubsection*{Label-Helfer}
-Die Union \verb|clabel_u| (Listing \ref{clabel_u}) speichert bis zu
-\verb|CMD_LEN|$-1$ Zeichen als kurzes Label bzw.\ Kommando und wird u.\,a.\
-vom \verb|buffer| (Abschnitt \ref{buffer}) genutzt.
-{\sloppy\emergencystretch=3em
-\begin{description}
-\item[\texttt{clable2type(lbl)}] Bestimmt, ob das Label eine Hexzahl
-  (\verb|hexnum|), druckbares ASCII (\verb|ascii|) oder nicht darstellbar
-  (\verb|nonasci|) ist. Rückgabe: \verb|type_e|.
-\item[\texttt{clabel2uint(lbl)} / \texttt{str2uint(str)}] Interpretieren das
-  Label bzw.\ eine Zeichenkette als vorzeichenlose Ganzzahl. Rückgabe:
-  \verb|int8_t|.
-\end{description}
-\par}
-
-\begin{listing}
-\begin{minted}{C}
-typedef union {
-    uint32_t cmd;        // als 32-Bit-Kommando
-    char     str[CMD_LEN]; // oder als bis zu CMD_LEN Zeichen
-} clabel_u;
-\end{minted}
-\caption{Label-/Kommando-Union \texttt{clabel\_u}}
-\label{clabel_u}
 \end{listing}
 
 \subsubsection*{Hex-Ausgabe und Dumps}

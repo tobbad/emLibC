@@ -23,11 +23,10 @@ typedef enum __attribute__((packed)) {
 \end{listing}
 
 \subsubsection*{Zustand}
-Listing \ref{state_t} zeigt die Struktur (Größe $40$~Byte). \verb|first| und
+Listing \ref{state_t} zeigt die Struktur (Größe $36$~Byte). \verb|first| und
 \verb|cnt| legen das aktive Fenster der Tasten fest, \verb|dirty| markiert
 eine Änderung seit der letzten Synchronisation, \verb|id| ist ein bei jedem
-Senden mitgeführter Zähler und \verb|clabel| (Abschnitt \ref{common}) trägt
-ein Kommando bzw.\ Label. Die Felder \verb|state[]| und \verb|label[]| halten
+Senden mitgeführter Zähler. Die Felder \verb|state[]| und \verb|label[]| halten
 Zustand und Beschriftung je Taste.
 
 \begin{listing}
@@ -37,10 +36,9 @@ typedef struct state_s {
     uint8_t  cnt;                   // Anzahl gueltiger Tasten
     uint8_t  dirty;                 // Aenderungs-Flag
     uint8_t  id;                    // Sende-Zaehler
-    clabel_u clabel;                // Kommando/Label (4 Byte)
     key_state_e state[MAX_STATE_CNT]; // Zustand je Taste
     char     label[MAX_STATE_CNT];  // Beschriftung je Taste
-} state_t;                          // 2*MAX_BUTTON_CNT + 8 = 40 Byte
+} state_t;                          // 2*MAX_BUTTON_CNT + 4 = 36 Byte
 \end{minted}
 \caption{Definition der \texttt{state\_t} Struktur}
 \label{state_t}

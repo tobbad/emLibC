@@ -23,11 +23,10 @@ typedef enum __attribute__((packed)) {
 \end{listing}
 
 \subsubsection*{State}
-Listing \ref{state_t} shows the structure (size $40$~bytes). \verb|first| and
+Listing \ref{state_t} shows the structure (size $36$~bytes). \verb|first| and
 \verb|cnt| define the active window of keys, \verb|dirty| marks a change since
 the last synchronisation, \verb|id| is a counter carried along on every
-transmission and \verb|clabel| (Section \ref{common}) carries a command or
-label. The fields \verb|state[]| and \verb|label[]| hold state and label per
+transmission. The fields \verb|state[]| and \verb|label[]| hold state and label per
 key.
 
 \begin{listing}
@@ -37,10 +36,9 @@ typedef struct state_s {
     uint8_t  cnt;                   // number of valid keys
     uint8_t  dirty;                 // change flag
     uint8_t  id;                    // transmit counter
-    clabel_u clabel;                // command/label (4 bytes)
     key_state_e state[MAX_STATE_CNT]; // state per key
     char     label[MAX_STATE_CNT];  // label per key
-} state_t;                          // 2*MAX_BUTTON_CNT + 8 = 40 bytes
+} state_t;                          // 2*MAX_BUTTON_CNT + 4 = 36 bytes
 \end{minted}
 \caption{Definition of the \texttt{state\_t} structure}
 \label{state_t}

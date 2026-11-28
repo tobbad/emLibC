@@ -34,9 +34,7 @@ typedef enum {
 Ein Puffer wird durch \verb|buffer_t| (Listing \ref{buffert})
 beschrieben. \verb|mem| zeigt auf den allozierten Speicher der Größe
 \verb|size|; \verb|used| gibt die Anzahl belegter Bytes an und
-\verb|first| (für \verb|RING|) den Index des ersten genutzten Bytes. Das
-Feld \verb|lbl| (\verb|clabel_u|, siehe Abschnitt \ref{common}) nimmt die
-ersten bis zu \verb|CMD_LEN|$-1$ Zeichen des Inhalts als kurzes Label auf,
+\verb|first| (für \verb|RING|) den Index des ersten genutzten Bytes.
 \verb|id| dient der Identifikation innerhalb eines Pools (Abschnitt
 \ref{buffer_pool}).
 
@@ -46,7 +44,6 @@ typedef struct buffer_s {
     state_e state;
     uint8_t *pl;   // Zeiger auf erstes genutztes Byte
     uint8_t *mem;  // Start des Speichers
-    clabel_u lbl;  // erste Zeichen des Inhalts als Label
     int16_t first; // Index des ersten genutzten Bytes
     int16_t used;  // Anzahl belegter Bytes
     int16_t size;  // Groesse des Speichers
@@ -117,8 +114,6 @@ typedef struct buffer_s {
   Rückgabe: \verb|int16_t|.
 \item[\texttt{buffer\_is\_used(buffer)}] Liefert \verb|true|, wenn der Zustand
   \verb|BUFFER_USED| ist. Rückgabe: \verb|bool|.
-\item[\texttt{buffer\_get\_clabel(buffer)}] Liefert einen Zeiger auf das Label
-  des Puffers. Rückgabe: \verb|clabel_u *|.
 \item[\texttt{buffer\_get\_till\_end(buffer)}] Liefert einen temporären
   (statischen) \verb|buffer_t|, der den Bereich ab \verb|first| bis zum
   Speicherende beschreibt -- nützlich für \verb|RING|-Zugriffe ohne Umlauf.

@@ -2,7 +2,7 @@
 The \verb|common| module forms the shared foundation of all other modules. Its
 header \verb|common.h| is included virtually everywhere and provides the basic
 types and macros as well as a number of helper functions (hex output,
-checksums, state names, label helpers). The macro \verb|UNIT_TEST| switches
+checksums, state names). The macro \verb|UNIT_TEST| switches
 between the MCU build (which includes \verb|hal_port.h|) and the host test
 build; in the test build \verb|STATIC| is empty so that file-local functions
 become testable.
@@ -73,31 +73,6 @@ typedef struct idxa2str_s {
 \end{minted}
 \caption{Lookup tables \texttt{idx2str\_t} / \texttt{idxa2str\_t}}
 \label{idx2str_t}
-\end{listing}
-
-\subsubsection*{Label helpers}
-The union \verb|clabel_u| (Listing \ref{clabel_u}) stores up to
-\verb|CMD_LEN|$-1$ characters as a short label or command and is used, among
-others, by the \verb|buffer| (Section \ref{buffer}).
-{\sloppy\emergencystretch=3em
-\begin{description}
-\item[\texttt{clable2type(lbl)}] Determines whether the label is a hex number
-  (\verb|hexnum|), printable ASCII (\verb|ascii|) or non-representable
-  (\verb|nonasci|). Returns: \verb|type_e|.
-\item[\texttt{clabel2uint(lbl)} / \texttt{str2uint(str)}] Interpret the label
-  or a string as an unsigned integer. Returns: \verb|int8_t|.
-\end{description}
-\par}
-
-\begin{listing}
-\begin{minted}{C}
-typedef union {
-    uint32_t cmd;        // as a 32-bit command
-    char     str[CMD_LEN]; // or as up to CMD_LEN characters
-} clabel_u;
-\end{minted}
-\caption{Label/command union \texttt{clabel\_u}}
-\label{clabel_u}
 \end{listing}
 
 \subsubsection*{Hex output and dumps}

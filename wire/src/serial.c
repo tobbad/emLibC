@@ -266,9 +266,8 @@ int _write(int32_t file, uint8_t *ptr, int32_t txLen) {
                 tud_cdc_write_flush();
                 con = tud_cdc_connected();
             }
-            time_stop_su(utxhdl);
             if (sent != (uint32_t)out->used) {
-                isio.usb_drop_cnt += (uint32_t)buf->used - sent;
+                isio.usb_drop_cnt += (uint32_t)out->used - sent;
                 time_stop(utxhdl, NULL);
             }
         } else {
@@ -586,7 +585,7 @@ static void serial_rx_collect_line(const uint8_t *data, uint16_t size) {
                 isio.buffer[SIO_RX]->used--;
             }
         } else if (isio.buffer[SIO_RX]->used < isio.buffer[SIO_RX]->size) {
-            buffer_add_char(isio.buffer[SIO_RX], &c);
+            buffer_add_char(isio.buffer[SIO_RX],(uint8_t*) &c);
         }
     }
 }

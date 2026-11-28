@@ -32,9 +32,7 @@ typedef enum {
 A buffer is described by \verb|buffer_t| (Listing \ref{buffert}). \verb|mem|
 points to the allocated memory of size \verb|size|; \verb|used| gives the
 number of bytes in use and \verb|first| (for \verb|RING|) the index of the
-first used byte. The field \verb|lbl| (\verb|clabel_u|, see Section
-\ref{common}) holds the first up to \verb|CMD_LEN|$-1$ characters of the
-content as a short label, \verb|id| serves to identify it within a pool
+first used byte. \verb|id| serves to identify it within a pool
 (Section \ref{buffer_pool}).
 
 \begin{listing}
@@ -43,7 +41,6 @@ typedef struct buffer_s {
     state_e state;
     uint8_t *pl;   // pointer to first used byte
     uint8_t *mem;  // start of memory
-    clabel_u lbl;  // first characters of the content as label
     int16_t first; // index of the first used byte
     int16_t used;  // number of bytes in use
     int16_t size;  // size of the memory
@@ -112,8 +109,6 @@ typedef struct buffer_s {
   Returns: \verb|int16_t|.
 \item[\texttt{buffer\_is\_used(buffer)}] Returns \verb|true| if the state is
   \verb|BUFFER_USED|. Returns: \verb|bool|.
-\item[\texttt{buffer\_get\_clabel(buffer)}] Returns a pointer to the buffer's
-  label. Returns: \verb|clabel_u *|.
 \item[\texttt{buffer\_get\_till\_end(buffer)}] Returns a temporary (static)
   \verb|buffer_t| describing the region from \verb|first| to the end of the
   memory -- useful for \verb|RING| access without wrap. Returns:
