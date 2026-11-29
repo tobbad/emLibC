@@ -331,16 +331,17 @@ int16_t uint_pow(unsigned base, unsigned exp) {
     return res;
 }
 
-// Not tested yet!!
+/*
+ * Zirkulaerer Abstand von slot vorwaerts bis oSlot: (oSlot - slot) mod modulo,
+ * Ergebnis immer in 0 .. modulo-1 -- auch fuer Werte ausserhalb 0 .. modulo-1
+ * und negative Eingaben. modulo == 0 liefert 0.
+ */
 uint8_t modulo_sub(int8_t slot, int8_t oSlot, uint8_t modulo) {
     if (modulo == 0) {
         return 0; /* Division durch 0 vermeiden */
     }
-    if (slot > oSlot) {
-        return (oSlot - slot);
-    } else {
-        return (oSlot + modulo - slot) % modulo;
-    }
+    int16_t r = (int16_t)(oSlot - slot) % modulo; /* C: Rest hat das Vorzeichen des Dividenden */
+    return (uint8_t)(r < 0 ? r + modulo : r);
 }
 
 void print_buffer(const uint8_t *buffer, uint8_t size, const char *header) {

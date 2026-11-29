@@ -244,12 +244,31 @@ TEST_F(ModuloSubTest, SlotBeforeOSlot) {
     EXPECT_EQ(modulo_sub(0, 7, 8), 7u);
 }
 
-TEST_F(ModuloSubTest, SlotAfterOSlotWrapsAsUint8) {
-    // slot > oSlot → if-Zweig: liefert (uint8_t)(oSlot - slot), NICHT den
-    // korrekten zirkulären Abstand (oSlot - slot + modulo) % modulo.
-    // Dokumentiert das bekannte Verhalten des if-Zweigs.
-    // modulo_sub(5, 3, 10): 3-5 = -2 → (uint8_t)254, erwartet wären 8.
-    EXPECT_EQ(modulo_sub(5, 3, 10), (uint8_t)(3 - 5));
+TEST_F(ModuloSubTest, SlotAfterOSlotWraps) {
+    // slot > oSlot → zirkulärer Abstand über das Zyklusende: (oSlot - slot) mod modulo
+    EXPECT_EQ(modulo_sub(5, 3, 10), 8u);
+    EXPECT_EQ(modulo_sub(15, 1, 16), 2u);
+    EXPECT_EQ(modulo_sub(7, 0, 8), 1u);
+}
+
+TEST_F(ModuloSubTest, OutOfRangeInputsStayInRange) {
+    // Eingaben ausserhalb 0 .. modulo-1 und negative Werte
+    EXPECT_EQ(modulo_sub(20, 0, 8), 4u);      // -20 mod 8 = 4
+    EXPECT_EQ(modulo_sub(0, 20, 8), 4u);      //  20 mod 8 = 4
+    EXPECT_EQ(modulo_sub(-1, 0, 8), 1u);
+    EXPECT_EQ(modulo_sub(127, -128, 16), 1u); // -255 mod 16 = 1, Extremwerte von int8_t
+}
+
+TEST_F(ModuloSubTest, ResultAlwaysBelowModulo) {
+    for (int m = 1; m <= 16; m++) {
+        for (int s = -128; s <= 127; s += 7) {
+            for (int o = -128; o <= 127; o += 5) {
+                uint8_t r = modulo_sub((int8_t)s, (int8_t)o, (uint8_t)m);
+                ASSERT_LT(r, m) << "s=" << s << " o=" << o << " m=" << m;
+                ASSERT_EQ(((o - s) - r) % m, 0) << "s=" << s << " o=" << o << " m=" << m;
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
