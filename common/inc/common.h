@@ -111,7 +111,6 @@ typedef union {
 
 typedef enum { hexnum = 0x10, ascii = 0x20, _float = 0x40, nonasci = 0x80 } type_e;
 
-#define CMD_LEN 4
 #define DEV_CNT 1
 
 typedef struct idx2str_s {
