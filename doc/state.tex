@@ -15,7 +15,7 @@ markiert den \verb|state_t| als \emph{dirty}.
 \begin{listing}
 \begin{minted}{C}
 typedef enum __attribute__((packed)) {
-    OFF, BLINKING, ON, STATE_CNT
+    OFF, BLINKING, ON, KEY_STATE_CNT
 } key_state_e;
 \end{minted}
 \caption{Tastenzustand \texttt{key\_state\_e}}
@@ -66,7 +66,7 @@ deaktiviert ist.
   \texttt{state\_get\_key\_by\_lbl(\dots)}] Dasselbe über die Beschriftung;
   \verb|state_ch2idx()| bildet ein Zeichen auf den Index ab (\verb|int8_t|,
   $-1$ wenn nicht gefunden). Rückgabe: \verb|em_msg| (Setzer) bzw.\
-  \verb|key_state_e| (der Tastenzustand, \verb|STATE_CNT| wenn nicht gefunden).
+  \verb|key_state_e| (der Tastenzustand, \verb|KEY_STATE_CNT| wenn nicht gefunden).
 \item[\texttt{state\_propagate(state, idx)}] Schaltet eine Taste zyklisch um
   einen Schritt weiter und setzt \emph{dirty} (auch als
   \verb|state_propagate_by_idx| / \verb|_by_lbl| verfügbar). Rückgabe:

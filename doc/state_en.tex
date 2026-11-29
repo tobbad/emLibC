@@ -15,7 +15,7 @@ $\mathtt{state} = (\mathtt{state}+1) \bmod \mathtt{STATE\_CNT}$) and marks the
 \begin{listing}
 \begin{minted}{C}
 typedef enum __attribute__((packed)) {
-    OFF, BLINKING, ON, STATE_CNT
+    OFF, BLINKING, ON, KEY_STATE_CNT
 } key_state_e;
 \end{minted}
 \caption{Key state \texttt{key\_state\_e}}
@@ -66,7 +66,7 @@ disabled here.
   \texttt{state\_get\_key\_by\_lbl(\dots)}] The same via the label;
   \verb|state_ch2idx()| maps a character to the index (\verb|int8_t|, $-1$ if
   not found). Returns: \verb|em_msg| (setter) or \verb|key_state_e| (the key
-  state, \verb|STATE_CNT| if not found).
+  state, \verb|KEY_STATE_CNT| if not found).
 \item[\texttt{state\_propagate(state, idx)}] Advances a key cyclically by one
   step and sets \emph{dirty} (also available as \verb|state_propagate_by_idx|
   / \verb|_by_lbl|). Returns: \verb|em_msg| (\verb|EM_ERR| on an invalid
