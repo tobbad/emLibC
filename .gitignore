@@ -65,3 +65,9 @@ doc/*.out
 doc/*.toc
 doc/*.pdf
 doc/_minted*/
+doc/*.bbl
+doc/*.blg
+doc/*.fdb_latexmk
+doc/*.fls
+doc/*.ilg
+doc/*.ind
