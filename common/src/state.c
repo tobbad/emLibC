@@ -214,7 +214,7 @@ em_msg state_propagate(state_t *state, uint8_t idx) {
     em_msg res = EM_ERR;
     if (state_check(state)==EM_ERR) return res;
     /* idx muss innerhalb [first, first+cnt) liegen -- sonst OOB auf state[idx]. */
-    if ((idx < state->first) || (idx >= state->first + state->cnt)) return res;
+    if ((idx < state->first) || (idx > state->first + state->cnt)) return res;
     // clang-format on
 #if MOPTION_VERBOSE == 1
     printf("Propagate state %d" NL, idx);

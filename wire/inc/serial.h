@@ -52,6 +52,14 @@
 
 #define DMA_TX_BUFFER_SIZE 4096
 
+/* Rx: hat sich isio.buffer[SIO_RX] so lange nicht geändert (kein neues Zeichen),
+   gilt die Eingabe auch ohne Zeilenende als vollständig und serial_scan()
+   wendet sie auf isio.state an.  Im Line-Mode (serial_set_line_mode(true))
+   ist dieses Timeout aus, dort zählt nur CR oder LF (ENTER). */
+#ifndef SERIAL_RX_TIMEOUT_MS
+#define SERIAL_RX_TIMEOUT_MS 500
+#endif
+
 typedef enum {
   SIO_ERROR = -1,
   SIO_OK = 0,
@@ -95,7 +103,8 @@ typedef struct isio_s {
     buffer_t      * ring;
 #endif
     bool            apply_change;
-    int8_t          ready[SIO_RXTX_CNT];
+    int8_t          ready[SIO_RXTX_CNT];   // [SIO_RX]: Eingabe wurde ausgeliefert, beim nächsten Abholen verwerfen
+    volatile uint32_t rx_tick;             // HAL_GetTick() der letzten Änderung von buffer[SIO_RX]
     dev_handle_t    devh;
     state_t         state;
     bool            init;
@@ -110,7 +119,7 @@ void     serial_reset(dev_handle_t dev);
 void     serial_mode_set(print_e mode);
 print_e  serial_mode_get();
 int32_t   serial_waitForNumber(char **key);
-void      serial_set_line_mode(bool on);   // Rx: hand on input only at CR/LF
+void      serial_set_line_mode(bool on);   // Rx: Eingabe nur bei CR/LF fertig, kein Timeout
 void      serial_rx_watchdog(void);
 em_msg    serial_tx_flush(uint32_t timeout_ms); // wait until the DMA TX queue is empty
 uint32_t serial_uart_printf(char *line , uint16_t len);

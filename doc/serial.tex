@@ -1,9 +1,11 @@
 \subsection{serial}\label{serial}
 Das \verb|serial| Modul kapselt die serielle Ein-/Ausgabe über UART
 (optional USB-CDC). Es erfüllt zwei Aufgaben: Zum einen leitet es die
-Standardausgabe um -- die Newlib-Hooks \verb|_write| und \verb|_read| binden
+Standardausgabe um -- der Newlib-Hook \verb|_write| bindet
 \verb|printf| an den UART bzw.\ USB, sodass Debug-Ausgaben direkt
-hinausgehen. Zum anderen ist es selbst eine \verb|kybd_t|-Implementierung
+hinausgehen. \verb|_read| (stdin) liefert immer 0 Bytes; es existiert nur,
+weil Newlib es zum Linken braucht. Eingaben holt das Modul über
+\verb|serial_scan()| und \verb|serial_waitForNumber()|. Zum anderen ist es selbst eine \verb|kybd_t|-Implementierung
 (Abschnitt \ref{keyboard}, Gerät \verb|serial_dev|), die empfangene Zeichen
 als Tasteneingabe in einen \verb|state_t| überführt.
 
@@ -65,11 +67,37 @@ typedef struct _sio_t {
 \subsubsection*{Empfang}
 {\sloppy\emergencystretch=3em
 Der Empfang läuft per DMA mit Idle-Line-Erkennung
-(\verb|HAL_UARTEx_ReceiveToIdle_DMA|). Bei Empfang ruft die HAL den
-\verb|HAL_UARTEx_RxEventCallback| auf: dieser kopiert die Daten in den
-RX-Puffer, wandelt sie in Kleinbuchstaben (\verb|buffer_tolower|) und gibt
-sie über \verb|serial_apply_change()| an den \verb|state_t| weiter -- eine als
-Hexzahl erkannte Eingabe schaltet die entsprechende Taste.
+(\verb|HAL_UARTEx_ReceiveToIdle_DMA|). Die DMA schreibt direkt in den
+RX-Puffer \verb|isio.buffer[SIO_RX]|, immer angehängt ab \verb|mem[used]|;
+auch die Zeilenenden landen dort. Bei jedem Ereignis (Leitung eine
+Zeichenzeit still oder DMA voll) ruft die HAL den
+\verb|HAL_UARTEx_RxEventCallback| auf. Dieser erhöht \verb|used|, merkt sich
+den Zeitpunkt in \verb|isio.rx_tick| und startet den Empfang hinter den neuen
+Bytes neu. Von Hand getippte Zeichen, die einzeln ankommen, ergeben so
+\emph{eine} Eingabe.
+
+Eine Eingabe ist vollständig, wenn
+\begin{itemize}
+\item ein CR oder LF (ENTER) empfangen wurde -- der Puffer wird dann
+  \verb|BUFFER_READY| und der Empfang ruht, bis die Eingabe abgeholt ist;
+\item ausserhalb des Zeilenmodus sich der Puffer
+  \verb|SERIAL_RX_TIMEOUT_MS| (Vorgabe 500\,ms) lang nicht geändert hat;
+\item der Puffer voll ist (ein Byte bleibt für das abschliessende
+  \verb|'\0'| frei).
+\end{itemize}
+
+Abgeholt wird im Hauptprogramm, nicht im Interrupt: \verb|serial_scan()| und
+\verb|serial_waitForNumber()| rufen \verb|serial_rx_line()| auf. Die
+ausgelieferte Eingabe gibt der Aufrufer mit \verb|keyboard_reset()| frei;
+liegt sie beim nächsten Aufruf noch im Puffer, verwirft
+\verb|serial_rx_line()| sie selbst. Dann prüft sie auf eine neue vollständige
+Eingabe, entfernt alle CR, schneidet beim ersten
+LF nach Text ab und wandelt in Kleinbuchstaben (\verb|buffer_tolower|). Die
+Eingabe bleibt bis zum nächsten Aufruf in \verb|mem| stehen.
+\verb|serial_scan()| gibt sie über \verb|serial_apply_change()| an den
+\verb|state_t| weiter -- eine als Zahl erkannte Eingabe schaltet die
+entsprechende Taste. Einzelheiten und Beispiele stehen in
+\verb|doc/serial.md|.
 \par}
 
 \subsubsection*{Senden per DMA}\label{serial_dma_tx}
@@ -138,11 +166,18 @@ pro Sekunde), läuft jeder Pool voll. \verb|POOL_SIZE| darf 127 nicht
   Rückgabe: \verb|void|.
 \item[\texttt{serial\_mode\_get()}] Liest das \verb|print_e|-Bitfeld.
   Rückgabe: \verb|print_e|.
-\item[\texttt{serial\_reset(dev)}] Setzt RX-/TX-Puffer und den Gerätezustand
-  zurück. Rückgabe: \verb|void|.
-\item[\texttt{serial\_waitForNumber(key)}] Wertet die zuletzt empfangene
-  Eingabe aus; \verb|key| zeigt danach auf die Zeichenkette. Rückgabe:
-  \verb|int8_t| -- die Zahl, bzw.\ $-1$.
+\item[\texttt{serial\_reset(dev)}] Hält den Empfang an, setzt RX-/TX-Puffer
+  und den Gerätezustand zurück und startet den Empfang neu. Rückgabe:
+  \verb|void|.
+\item[\texttt{serial\_waitForNumber(key)}] Wird gepollt. Liefert die Zahl
+  einer vollständigen Eingabe (dezimal); \verb|*key| zeigt immer auf gültigen
+  Text, die Eingabe oder \verb|""|. Rückgabe: \verb|int32_t| -- die Zahl,
+  bzw.\ $-1$ (keine Eingabe, keine Ziffern).
+\item[\texttt{serial\_set\_line\_mode(on)}] Zeilenmodus: nur ENTER schliesst
+  eine Eingabe ab, das Timeout ist aus. Für die Boot-Abfragen. Rückgabe:
+  \verb|void|.
+\item[\texttt{serial\_rx\_watchdog()}] Aus dem Hauptprogramm: startet den
+  Empfang neu, falls er nicht läuft. Rückgabe: \verb|void|.
 \item[\texttt{serial\_get\_byte\_per\_second()}] Liefert den gemessenen
   Sende-Durchsatz. Rückgabe: \verb|uint32_t|.
 \item[\texttt{serial\_reset\_byte\_per\_second()}] Setzt den gemessenen

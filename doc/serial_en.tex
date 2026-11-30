@@ -1,8 +1,11 @@
 \subsection{serial}\label{serial}
 The \verb|serial| module encapsulates serial input/output over UART
 (optionally USB-CDC). It serves two purposes: first, it redirects the standard
-output -- the newlib hooks \verb|_write| and \verb|_read| bind \verb|printf| to
-the UART or USB so that debug output goes out directly. Second, it is itself a
+output -- the newlib hook \verb|_write| binds \verb|printf| to the UART or USB
+so that debug output goes out directly. \verb|_read| (stdin) always returns
+0 bytes; it only exists because newlib needs it for linking. Input is fetched
+through \verb|serial_scan()| and
+\verb|serial_waitForNumber()|. Second, it is itself a
 \verb|kybd_t| implementation (Section \ref{keyboard}, device \verb|serial_dev|)
 that turns received characters into key input within a \verb|state_t|.
 
@@ -62,11 +65,35 @@ typedef struct _sio_t {
 \subsubsection*{Reception}
 {\sloppy\emergencystretch=3em
 Reception runs via DMA with idle-line detection
-(\verb|HAL_UARTEx_ReceiveToIdle_DMA|). On reception the HAL calls the
-\verb|HAL_UARTEx_RxEventCallback|: this copies the data into the RX buffer,
-converts it to lowercase (\verb|buffer_tolower|) and passes it to the
-\verb|state_t| via \verb|serial_apply_change()| -- an input recognised as a hex
-number toggles the corresponding key.
+(\verb|HAL_UARTEx_ReceiveToIdle_DMA|). The DMA writes directly into the RX
+buffer \verb|isio.buffer[SIO_RX]|, always appending at \verb|mem[used]|; line
+endings land there as well. On every event (line idle for one character time
+or DMA full) the HAL calls the \verb|HAL_UARTEx_RxEventCallback|. It
+increments \verb|used|, records the time in \verb|isio.rx_tick| and restarts
+reception behind the new bytes. Characters typed by hand, which arrive one by
+one, thus form \emph{one} input.
+
+An input is complete when
+\begin{itemize}
+\item a CR or LF (ENTER) was received -- the buffer then becomes
+  \verb|BUFFER_READY| and reception pauses until the input has been fetched;
+\item outside line mode, the buffer has not changed for
+  \verb|SERIAL_RX_TIMEOUT_MS| (default 500\,ms);
+\item the buffer is full (one byte is kept free for the terminating
+  \verb|'\0'|).
+\end{itemize}
+
+Fetching happens in the main loop, not in the interrupt:
+\verb|serial_scan()| and \verb|serial_waitForNumber()| call
+\verb|serial_rx_line()|. The caller releases the input it was handed with
+\verb|keyboard_reset()|; if it is still in the buffer on the next call,
+\verb|serial_rx_line()| discards it itself. It then checks for a new complete
+input, removes every CR, cuts
+at the first LF after text and converts to lowercase (\verb|buffer_tolower|).
+The input stays in \verb|mem| until the next call. \verb|serial_scan()|
+passes it to the \verb|state_t| via \verb|serial_apply_change()| -- an input
+recognised as a number toggles the corresponding key. Details and examples
+are in \verb|doc/serial.md| (German).
 \par}
 
 \subsubsection*{Transmission via DMA}\label{serial_dma_tx}
@@ -134,11 +161,16 @@ since \verb|next| is an \verb|int8_t|.
   Returns: \verb|void|.
 \item[\texttt{serial\_mode\_get()}] Reads the \verb|print_e| bit field.
   Returns: \verb|print_e|.
-\item[\texttt{serial\_reset(dev)}] Resets the RX/TX buffers and the device
-  state. Returns: \verb|void|.
-\item[\texttt{serial\_waitForNumber(key)}] Evaluates the last received input;
-  \verb|key| then points to the string. Returns: \verb|int8_t| -- the number,
-  or $-1$.
+\item[\texttt{serial\_reset(dev)}] Stops reception, resets the RX/TX buffers
+  and the device state, and restarts reception. Returns: \verb|void|.
+\item[\texttt{serial\_waitForNumber(key)}] Polled. Returns the number of a
+  complete input (decimal); \verb|*key| always points to valid text, the input
+  or \verb|""|. Returns: \verb|int32_t| -- the number, or $-1$ (no input, no
+  digits).
+\item[\texttt{serial\_set\_line\_mode(on)}] Line mode: only ENTER completes
+  an input, the timeout is off. For the boot prompts. Returns: \verb|void|.
+\item[\texttt{serial\_rx\_watchdog()}] From the main loop: restarts reception
+  if it is not running. Returns: \verb|void|.
 \item[\texttt{serial\_get\_byte\_per\_second()}] Reads the measured transmit
   throughput. Returns: \verb|uint32_t|.
 \item[\texttt{serial\_reset\_byte\_per\_second()}] Resets the measured transmit
