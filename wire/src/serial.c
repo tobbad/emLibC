@@ -381,7 +381,7 @@ void serial_reset(dev_handle_t dev) {
 #ifdef HAL_PCD_MODULE_ENABLED
     buffer_clear(&urx_buffer);
 #endif
-    memset(rx_buf, 0, RX_BUFFER_SIZE);
+    memset(isio.buffer[SIO_RX], 0, RX_BUFFER_SIZE);
     isio.buffer[SIO_RX]->used = 0;
 };
 
@@ -556,9 +556,8 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t size) {
         return;
     }
     if (line_mode) {
-        serial_rx_collect_line(rx_buf, size);
+        serial_rx_collect_line(&isio.buffer[SIO_RX]->mem[isio.buffer[SIO_RX]->used], size);
     } else {
-        buffer_set(isio.buffer[SIO_RX], rx_buf, size);
         buffer_tolower(isio.buffer[SIO_RX]);
         serial_apply_change(isio.buffer[SIO_RX]->mem);
     }
@@ -666,9 +665,9 @@ void serial_rx_watchdog(void) {
         return;
     }
     // Same state the UART interrupt changes: check and restart atomically.
-    __disable_irq();
-    if (isio.uart->RxState == HAL_UART_STATE_READY) {
-        serial_rx_restart();
-    }
-    __enable_irq();
+//    __disable_irq();
+//    if (isio.uart->RxState == HAL_UART_STATE_READY) {
+//        serial_rx_restart();
+//    }
+//    __enable_irq();
 }
