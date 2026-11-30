@@ -205,7 +205,6 @@ key_state_e state_get_key_by_lbl(const state_t *state, char ch) {
     int8_t idx = state_ch2idx(state, ch);
     if (idx < 0) return res;
     // clang-format on
-
     res = state_get(state, idx);
     return res;
 }
