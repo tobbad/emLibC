@@ -127,7 +127,6 @@ em_msg serial_init(dev_handle_t devh, dev_type_e dev_type, void *dev) {
     isio.ser_overflow = 0;
     isio.usb_drop_cnt = 0;
     isio.cTxBytePerSecond = 0;
-
     memset(rx_buf, 0, RX_BUFFER_SIZE);
     tx_buffer = buffer_new_buffer_t(&_tx_buffer);
     isio.init = true;
@@ -367,11 +366,8 @@ static int16_t serial_scan(dev_handle_t dev) {
     // USB write (serial.c _write()), and in_interrupt() (common.c) is a stub
     // that always returns false, so nothing there actually protects an ISR
     // from blocking on it. serial_scan() runs from the main loop instead.
-    if (key_applied_pending) {
-        key_applied_pending = false;
-        printf("Key applied: res=%d, propagate=%d, isio.state[%d]=%d" NL,
-               key_applied_res, key_applied_propagate,
-               key_applied_res, key_applied_value);
+    if (state_get_dirty(&isio.state)) {
+        printf("Apply Key = %s"NL, isio.buffer[SIO_RX]->mem);
     }
     return _read(0, isio.buffer[SIO_RX]->mem, RX_BUFFER_SIZE);
 };
@@ -410,12 +406,9 @@ static void serial_apply_change(uint8_t *mem) {
         if (res >= 0) {
             if (!state_get_dirty(&isio.state)) {
                 em_msg pres = state_propagate_by_idx(&isio.state, res);
-                // Stash for serial_scan() to print from the main loop — see
-                // the comment there for why not here (ISR context).
-                key_applied_res       = res;
-                key_applied_propagate = pres;
-                key_applied_value     = isio.state.state[res];
-                key_applied_pending    = true;
+                if (pres == EM_ERR){
+                    printf("Invalid propagate on key res"NL);
+                }
             }
         }
     }
@@ -535,6 +528,20 @@ static buffer_t *serial_tx_done(UART_HandleTypeDef *uart, buffer_pool_t *pool, b
 }
 #endif
 
+
+/* ReceiveToIdle ends a reception after one idle character time (~87 us at
+   115200 Bd), so a human typing "13" arrives as "1" and "3" in two events,
+   and the boot prompts would already take the "1".  In line mode the pieces
+   are collected and the complete line replaces the Rx buffer at CR or LF.
+   Backspace/DEL removes the last character; empty lines are ignored, so
+   "\r\n" does not wipe the line just handed on. */
+void serial_set_line_mode(bool on) {
+    __disable_irq();
+    line_mode   = on;
+    isio.buffer[SIO_RX]->used = 0;
+    __enable_irq();
+}
+
 /**
  * @brief  User implementation of the Reception Event Callback pRxBuffPtr
  *         (Rx event notification called after use of advanced reception
@@ -558,34 +565,23 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t size) {
     serial_rx_restart();
 }
 
-/* ReceiveToIdle ends a reception after one idle character time (~87 us at
-   115200 Bd), so a human typing "13" arrives as "1" and "3" in two events,
-   and the boot prompts would already take the "1".  In line mode the pieces
-   are collected and the complete line replaces the Rx buffer at CR or LF.
-   Backspace/DEL removes the last character; empty lines are ignored, so
-   "\r\n" does not wipe the line just handed on. */
-void serial_set_line_mode(bool on) {
-    __disable_irq();
-    line_mode   = on;
-    isio.buffer[SIO_RX]->used = 0;
-    __enable_irq();
-}
-
 static void serial_rx_collect_line(const uint8_t *data, uint16_t size) {
     for (uint16_t i = 0; i < size; i++) {
-        uint8_t c = data[i];
+        char c = data[i];
         if ((c == '\r') || (c == '\n')) {
             if (isio.buffer[SIO_RX]->used > 0) {
                 buffer_tolower(isio.buffer[SIO_RX]);
                 serial_apply_change(isio.buffer[SIO_RX]->mem);
             }
             isio.buffer[SIO_RX]->used = 0;
-        } else if ((c == '\b') || (c == 0x7f)) {
+        } else if (c == '\b') {
+            // skip
+        } else if (c == 0x7f){ // delete last char
             if (isio.buffer[SIO_RX]->used > 0) {
                 isio.buffer[SIO_RX]->used--;
             }
-        } else if (isio.buffer[SIO_RX]->used < isio.buffer[SIO_RX]->size) {
-            buffer_add_char(isio.buffer[SIO_RX],(uint8_t*) &c);
+       } else if (isio.buffer[SIO_RX]->used < isio.buffer[SIO_RX]->size) {
+            buffer_add_char(isio.buffer[SIO_RX], &c);
         }
     }
 }
@@ -638,7 +634,7 @@ static void serial_rx_restart(void) {
         return;
     }
     __HAL_UART_CLEAR_FLAG(isio.uart, UART_CLEAR_OREF | UART_CLEAR_FEF | UART_CLEAR_NEF | UART_CLEAR_PEF);
-    HAL_UARTEx_ReceiveToIdle_DMA(isio.uart, rx_buf, RX_BUFFER_SIZE);
+    HAL_UARTEx_ReceiveToIdle_DMA(isio.uart, &isio.buffer[SIO_RX]->mem[isio.buffer[SIO_RX]->used], RX_BUFFER_SIZE);
 }
 
 /* Wartet, bis die DMA-Sende-Warteschlange leer und das letzte Byte gesendet ist

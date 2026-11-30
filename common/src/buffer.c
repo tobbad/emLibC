@@ -248,7 +248,6 @@ em_msg buffer_set(buffer_t *buffer, const uint8_t *data, int16_t size) {
         }
     }
     buffer->used += size;
-
     buffer->state = BUFFER_USED;
     return EM_OK;
 }

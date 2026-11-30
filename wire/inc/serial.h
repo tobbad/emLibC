@@ -94,6 +94,7 @@ typedef struct isio_s {
 #if SERIAL_USE_RING==1
     buffer_t      * ring;
 #endif
+    bool            apply_change;
     int8_t          ready[SIO_RXTX_CNT];
     dev_handle_t    devh;
     state_t         state;
