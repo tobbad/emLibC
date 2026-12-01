@@ -409,6 +409,14 @@ void serial_reset(dev_handle_t dev) {
     serial_rx_restart();
 };
 
+uint32_t serial_overfow(dev_handle_t dev){
+    if (!isio.init)
+        return EM_ERR;
+    uint32_t overflow  = isio.ser_overflow;
+    isio.ser_overflow = 0;
+    return overflow;
+}
+
 static void serial_set_state(dev_handle_t dev, const state_t *state) { state_set_state(state, &isio.state); };
 
 static void serial_get_state(dev_handle_t dev, state_t *ret) {
