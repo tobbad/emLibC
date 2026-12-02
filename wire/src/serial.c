@@ -221,28 +221,20 @@ buffer_t *serial_formatOut(uint8_t *ptr, int32_t txLen) {
         gap_idx = (gap_idx + 1) % USE_DMA_TX;
     }
     // clang-format off
-    uint16_t txLenAct = MIN(len, TX_BUFFER_SIZE-txLen);
-    int16_t free      = buffer_writeable(tx_buffer);
-    // Copy only what really fits.  txLenAct was computed but used solely for
-    // placing the truncation mark, while the copy itself took the full txLen:
-    // a printf() longer than TX_BUFFER_SIZE minus the timestamp wrote past
-    // tx_buf and ended in a HardFault instead of being truncated.
-    int32_t copy = (int32_t)free - len;
-    // clang-format off
-    if (copy > txLen) copy = txLen;
-    if (copy < 0)     copy = txLen;
-    // clang-format on
-    memcpy(&cBuf[len], ptr, (size_t)copy);
-    len += (int16_t)copy;
-    if (len > TX_BUFFER_SIZE-2) {
-        // Add Line end at last position
+    int32_t room = TX_BUFFER_SIZE - len;          // Platz nach Zeitstempel
+    if (txLen <= room) {
+        memcpy(&cBuf[len], ptr, (size_t)txLen);
+        len += (int16_t)txLen;
+    } else {                                      // kürzen, Zeile bleibt eine Zeile
+        int32_t copy = room - (int32_t)TRUCT_NL_LEN;
+        if (copy < 0) copy = 0;
+        memcpy(&cBuf[len], ptr, (size_t)copy);
+        len += (int16_t)copy;
+        memcpy(&cBuf[len], TRUNCT_NL, TRUCT_NL_LEN);
+        len += (int16_t)TRUCT_NL_LEN;
         isio.ser_overflow++;
-        memcpy(&cBuf[txLenAct - TRUCT_NL_LEN], &TRUNCT_NL, TRUCT_NL_LEN);
-        // ... and never report more bytes than tx_buf actually holds.
-        len = (int16_t)TX_BUFFER_SIZE;
-    } else{
-        buffer_set(tx_buffer, (uint8_t *)cBuf, len);
     }
+    buffer_set(tx_buffer, (uint8_t *)cBuf, len); // immer, auch gekürzt
     return tx_buffer;
 }
 
