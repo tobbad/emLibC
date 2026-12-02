@@ -41,19 +41,10 @@ buffer_t *buffer_new(uint16_t size, b_type_e type) {
         free(buffer);
         return NULL;
     }
-    return buffer_init(buffer, size, type);
-}
-
-buffer_t *buffer_init(buffer_t *buffer, uint16_t size, b_type_e type) {
-    // clang-format off
-    if (!buffer) return NULL;
-    // clang-format off
     buffer->type = type;
     buffer->size = size;
-    buffer->first = 0;
     return buffer_reset(buffer);
 }
-
 
 em_msg buffer_free(buffer_t *buffer) {
     // clang-format off
@@ -80,9 +71,10 @@ buffer_t *buffer_new_buffer_t(buffer_t *buffer) {
     memset(buffer, 0, sizeof(buffer_t));
     buffer->mem = calloc(1, size);
     if (!buffer->mem) return NULL;
+    buffer->type = type;
     buffer->size = size;
     // clang-format on
-    return buffer_init(buffer, buffer->size, type); // buffer->type ist nach memset 0
+    return buffer_reset(buffer);
 }
 
 buffer_t *buffer_reset(buffer_t *buffer) {

@@ -17,7 +17,6 @@ extern "C" {
 typedef struct buffer_pool_s {
     uint8_t buffer_cnt;
     buffer_t **buffer; // Buffer array
-    buffer_t **sbuffer;
     b_type_e type;
     int8_t next; // Is negativ if a linear buffer is used in ring the index of the next element
 } buffer_pool_t;

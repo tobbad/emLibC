@@ -26,7 +26,8 @@ buffer_pool_t *buffer_pool_new(uint8_t lcnt, uint8_t charCnt, b_type_e line_type
         return NULL;
     }
     for (uint8_t i = 0; i < bp->buffer_cnt; i++) {
-        bp->buffer[i] = buffer_new(charCnt, line_type);
+        buffer_t *buf = buffer_new(charCnt, LINEAR);
+        bp->buffer[i] = buf;
         if (!bp->buffer[i]) {
             /* cleanup bei Fehler */
             for (uint8_t j = 0; j < i; j++) {
