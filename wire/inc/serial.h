@@ -113,17 +113,18 @@ typedef struct isio_s {
     uint32_t        cTxBytePerSecond;
 } isio_t;
 
-uint32_t serial_get_byte_per_second();
-void     serial_reset_byte_per_second();
-void     serial_reset(dev_handle_t dev);
-uint32_t serial_overfow(dev_handle_t dev);
-void     serial_mode_set(print_e mode);
-print_e  serial_mode_get();
+uint32_t  serial_get_byte_per_second();
+void      serial_reset_byte_per_second();
+void      serial_reset(dev_handle_t dev);
+uint32_t  serial_overfow(void);
+uint32_t  serial_usb_drop(void);
+void      serial_mode_set(print_e mode);
+print_e   serial_mode_get();
 int32_t   serial_waitForNumber(char **key);
 void      serial_set_line_mode(bool on);   // Rx: Eingabe nur bei CR/LF fertig, kein Timeout
 void      serial_rx_watchdog(void);
 em_msg    serial_tx_flush(uint32_t timeout_ms); // wait until the DMA TX queue is empty
-uint32_t serial_uart_printf(char *line , uint16_t len);
+uint32_t  serial_uart_printf(char *line , uint16_t len);
 
 extern kybd_t serial_dev;
 extern device_t serial_io;

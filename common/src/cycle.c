@@ -855,12 +855,18 @@ em_msg cycle_print(cycle_t *cycle, char *title) {
     if ((title != NULL)) {
         printf("%s" NL, title);
     }
-    printf("subSlot    = %d" NL, cycle->subSlot);
-    printf("actSlot    = %x" NL, cycle_act_slot(cycle));
+    if (title==NULL){
+        printf("aSS=%d;aSlot=0x%1x;cycle=%5d;myRole=%s;mySlot=0x%x1x;master=0x%1x;sAge=%d;mAge=%d"NL,  cycle_act_sub_slot(cycle), cycle_act_slot(cycle),
+                cycle_cycle(cycle), cycle_role_str(cycle), cycle_get_slot(cycle), cycle->master, cycle->slaveAge, cycle->masterAge);
+        return EM_OK;
+    }
     printf("actSubSlot = %d" NL, cycle_act_sub_slot(cycle));
+    printf("actSlot    = %x" NL, cycle_act_slot(cycle));
     printf("cycle      = %d" NL, cycle_get_state(cycle));
+    printf("my slot    = %d" NL, cycle_get_slot(cycle));
     printf("my role    = %s" NL, cycle_role_str(cycle));
     printf("master is  = %d" NL, cycle->master);
-    printf("master age = %d" NL, cycle->masterAge);
+    printf("Master age = %d" NL, cycle->masterAge);
+    printf("Slave age  = %d" NL, cycle->slaveAge);
     return EM_OK;
 }
