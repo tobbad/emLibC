@@ -189,6 +189,7 @@ buffer_t *serial_formatOut(uint8_t *ptr, int32_t txLen) {
 
     static uint8_t gap_idx = 0;
     uint32_t tick = 0;
+    memset(cBuf,0, TX_BUFFER_SIZE);
     // tx_buffer ist ein Zwischenpuffer pro Aufruf.  Wurde die letzte Zeile nicht
     // weitergereicht (z.B. Pool voll), steckt sie sonst noch darin: buffer_set()
     // lehnt die neue Zeile dann ab und die alte würde erneut gesendet.
@@ -202,7 +203,7 @@ buffer_t *serial_formatOut(uint8_t *ptr, int32_t txLen) {
         gap_idx = (gap_idx + 1) % USE_DMA_TX;
     }
     // clang-format off
-    uint16_t txLenAct = MIN(len + txLen, TX_BUFFER_SIZE);
+    uint16_t txLenAct = MIN(len, TX_BUFFER_SIZE-txLen);
     int16_t free      = buffer_writeable(tx_buffer);
     // Copy only what really fits.  txLenAct was computed but used solely for
     // placing the truncation mark, while the copy itself took the full txLen:
@@ -211,18 +212,19 @@ buffer_t *serial_formatOut(uint8_t *ptr, int32_t txLen) {
     int32_t copy = (int32_t)free - len;
     // clang-format off
     if (copy > txLen) copy = txLen;
-    if (copy < 0)     copy = 0;
+    if (copy < 0)     copy = txLen;
     // clang-format on
     memcpy(&cBuf[len], ptr, (size_t)copy);
     len += (int16_t)copy;
-    if (free < 0) {
+    if (len > TX_BUFFER_SIZE-2) {
         // Add Line end at last position
         isio.ser_overflow++;
         memcpy(&cBuf[txLenAct - TRUCT_NL_LEN], &TRUNCT_NL, TRUCT_NL_LEN);
         // ... and never report more bytes than tx_buf actually holds.
-        len = (int16_t)txLenAct;
+        len = (int16_t)TX_BUFFER_SIZE;
+    } else{
+        buffer_set(tx_buffer, (uint8_t *)cBuf, len);
     }
-    buffer_set(tx_buffer, (uint8_t *)cBuf, txLenAct);
     return tx_buffer;
 }
 
@@ -235,8 +237,6 @@ int _write(int32_t file, uint8_t *ptr, int32_t txLen) {
         // Save ptr, len
         return 0;
     }
-    if (txLen > TX_BUFFER_SIZE)
-        return txLen;
     buffer_t *out = serial_formatOut(ptr, txLen);
     // Nichts zu senden: sonst lehnt HAL_UART_Transmit_DMA() Size 0 mit
     // HAL_ERROR ab und das würde fälschlich als ser_overflow gezählt.
