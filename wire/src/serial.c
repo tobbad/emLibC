@@ -254,7 +254,7 @@ int _write(int32_t file, uint8_t *ptr, int32_t txLen) {
         bool con = tud_cdc_connected();
         if (con) {
             static bool first = false;
-            char fist_str = "IS_USB";
+            char fist_str[] = "IS_USB"NL;
             if (!first){
                 tud_cdc_write(fist_str, 8);
                 first = true;
