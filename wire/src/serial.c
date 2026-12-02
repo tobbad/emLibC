@@ -253,6 +253,12 @@ int _write(int32_t file, uint8_t *ptr, int32_t txLen) {
         time_start(utxhdl, out->used, out->mem, isio.cycle);
         bool con = tud_cdc_connected();
         if (con) {
+            static bool first = false;
+            char fist_str = "IS_USB";
+            if (!first){
+                tud_cdc_write(fist_str, 8);
+                first = true;
+            }
             // tud_cdc_write() queues into a CFG_TUD_CDC_TX_BUFSIZE (64 B, full
             // speed) ring buffer and can accept less than requested once it is
             // full — a single formatted line (up to TX_BUFFER_SIZE=96 B) can
