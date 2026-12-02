@@ -84,6 +84,9 @@ static volatile int8_t key_applied_value      = 0;
 buffer_t *tx_buffer;
 
 #define POOL_SIZE 90
+// Höchstwartezeit in serial_mode_set() beim Umschalten DMA -> blockierend
+// (volle Warteschlange: 90 Zeilen à ~8 ms bei 115200 Baud).
+#define SERIAL_TX_FLUSH_MS 1000
 
 time_handle_t srxhdl;
 time_handle_t stxhdl;
@@ -115,13 +118,13 @@ em_msg serial_init(dev_handle_t devh, dev_type_e dev_type, void *dev) {
     state_init(&isio.state);
 #if SERIAL_USE_POOL==1
     isio.pool = buffer_pool_new(POOL_SIZE, TX_BUFFER_SIZE, LINEAR, RING);
-#endif
-#if SERIAL_USE_RING==1
-    isio.ring = buffer_new(ENTRY_CNT * TX_BUFFER_SIZE, RING);
     if (isio.pool == NULL) {
         isio.mode &= ~USE_DMA_TX;
         isio.mode |= USE_UART;      /* fall back to polled output */
     }
+#endif
+#if SERIAL_USE_RING==1
+    isio.ring = buffer_new(ENTRY_CNT * TX_BUFFER_SIZE, RING);
 #endif
     isio.ser_overflow = 0;
     isio.usb_drop_cnt = 0;
@@ -145,6 +148,21 @@ print_e serial_mode_get() {
 void serial_mode_set(print_e mode) {
     if (!isio.init)
         return;
+#if SERIAL_USE_POOL==1
+    if ((mode & USE_DMA_TX) && (isio.pool == NULL)) {
+        // Kein Pool (Allokation in serial_init() fehlgeschlagen): wie dort
+        // blockierend senden, sonst ginge jede Ausgabe als ser_overflow verloren.
+        mode &= ~USE_DMA_TX;
+        mode |= USE_UART;
+    }
+    if ((isio.mode & USE_DMA_TX) && !(mode & USE_DMA_TX)) {
+        // DMA -> blockierend: erst die Warteschlange leeren, sonst liefert
+        // HAL_UART_Transmit() HAL_BUSY, solange noch Pool-Puffer gesendet werden.
+        serial_tx_flush(SERIAL_TX_FLUSH_MS);
+    }
+#else
+    mode &= ~USE_DMA_TX;            // ohne Pool gibt es kein DMA-Senden
+#endif
     isio.mode = mode;
 }
 
@@ -312,7 +330,12 @@ int _write(int32_t file, uint8_t *ptr, int32_t txLen) {
                     return txLen;
                 }
                 time_start(stxhdl, isio.buffer[SIO_TX]->used, isio.buffer[SIO_TX]->mem, isio.cycle);
-                HAL_UART_Transmit(isio.uart, isio.buffer[SIO_TX]->mem, isio.buffer[SIO_TX]->used, UART_TIMEOUT_MS);
+                // HAL_BUSY: eine DMA-Übertragung läuft noch (Modus eben umgeschaltet
+                // und serial_tx_flush() lief ab) - die Zeile ist verloren, mitzählen.
+                if (HAL_UART_Transmit(isio.uart, isio.buffer[SIO_TX]->mem, isio.buffer[SIO_TX]->used,
+                                      UART_TIMEOUT_MS) != HAL_OK) {
+                    isio.ser_overflow++;
+                }
                 time_stop(stxhdl, NULL);
                 isio.ready[SIO_TX] = true;
                 return txLen;
