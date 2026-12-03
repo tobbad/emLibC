@@ -445,7 +445,7 @@ em_msg cycle_doSend(cycle_t *cycle) {
         res = (actSlot == cycle->slot - 1) && ((CYCLE_SUB_SLOT_CNT - subSlot) < abs(cycle->tx_ss));
     }
 #ifndef UNIT_TEST
-    res = res && !rb_system.doSend;
+    res = res && rb_system.doSend;
 #endif
 #if OPTION_VERBOSE == 1
     if (res) {
@@ -597,13 +597,14 @@ em_msg cycle_set_slot(cycle_t *cycle, int8_t rxSlot, bool isKa) {
                     cycle->isSlave  = true;
                     cycle->isMaster = false;
                     if (cycle_set_master(cycle, rxSlot) == EM_OK){
-                        printf("Newly set master to %x"NL, rxSlot);
+                        printf("Detected master %x"NL, rxSlot);
                     }
                     return EM_OK;
                 }
                 if (cycle_slot_is_master(cycle, rxSlot)){
                     cycle->psubSlot = (rxSlot* CYCLE_SUB_SLOT_CNT + CYCLE_MODULO +cycle_rx_ss(cycle)) % CYCLE_MODULO;
-                    cycle->slaveAge = 0; // the master is alive
+                    cycle->slaveAge = 0;
+                    printf("Resync to master %x"NL, rxSlot);
                     return EM_OK;
                 }
                 return EM_ERR;
