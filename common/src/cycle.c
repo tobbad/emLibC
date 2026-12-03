@@ -597,14 +597,16 @@ em_msg cycle_set_slot(cycle_t *cycle, int8_t rxSlot, bool isKa) {
                     cycle->isSlave  = true;
                     cycle->isMaster = false;
                     if (cycle_set_master(cycle, rxSlot) == EM_OK){
-                        printf("Detected master %x"NL, rxSlot);
+                        snprintf(cBuf, TX_BUFFER_SIZE, "Detected master 0x%x"NL, rxSlot);
+                        cycle_text_print(cycle, cBuf);
                     }
                     return EM_OK;
                 }
                 if (cycle_slot_is_master(cycle, rxSlot)){
                     cycle->psubSlot = (rxSlot* CYCLE_SUB_SLOT_CNT + CYCLE_MODULO +cycle_rx_ss(cycle)) % CYCLE_MODULO;
                     cycle->slaveAge = 0;
-                    printf("Resync to master %x"NL, rxSlot);
+                    snprintf(cBuf, TX_BUFFER_SIZE, "Resync to master 0x%x"NL, rxSlot);
+                    cycle_text_print(cycle, cBuf);
                     return EM_OK;
                 }
                 return EM_ERR;
