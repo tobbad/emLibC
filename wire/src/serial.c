@@ -289,6 +289,9 @@ int _write(int32_t file, uint8_t *ptr, int32_t txLen) {
         } else {
             isio.usb_drop_cnt += out->used;
         }
+        // utxhdl: Zeit, die printf im USB-Zweig verbringt (Start oben, gleicher Aufruf)
+        time_stop(utxhdl, NULL);
+
 #endif
 #endif
     }
