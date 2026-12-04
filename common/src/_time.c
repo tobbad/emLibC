@@ -148,10 +148,10 @@ void time_delete(time_handle_t hdl) {
 
 em_msg time_set_mode(time_handle_t hdl, mode_e mode) {
     em_msg res = EM_ERR;
-    // clang-format off
+    // clang-format on
     if (time_check_hdl(hdl) == EM_ERR) return res;
     if (!_time.init) return res;
-    // clang-format on
+    // clang-format off
     res = EM_OK;
     time_single_t* hTime = &_time.time[hdl];
     hTime->mode = mode;
@@ -162,7 +162,7 @@ mode_e time_get_mode(time_handle_t hdl) {
     // clang-format off
     if (time_check_hdl(hdl) == EM_ERR) return EM_ERR;
     if (!_time.init) return EM_ERR;
-    // clang-format off
+    // clang-format on
     time_single_t *hTime = &_time.time[hdl];
     return hTime->mode;
 }
@@ -277,9 +277,8 @@ void time_stop(time_handle_t hdl, uint8_t *ptr) {
     // Stop ohne Start: start_ns waere veraltet (oder 0) -> keine Messung
     if (!_time.time[hdl].running) return;
     _time.time[hdl].running = false;
-    time_single_t * hTime = &_time.time[hdl];
     if (hTime->idx >= 0) {
-        time_single_t *hTime = &_time.time[hdl];
+        time_single_t * hTime = &_time.time[hdl];
         time_meas_t *iTime = &hTime->measurement[hTime->idx];
         if (ptr != NULL) {
             uint8_t len = strlen((char *)ptr);

@@ -284,7 +284,6 @@ int _write(int32_t file, uint8_t *ptr, int32_t txLen) {
             }
             if (sent != (uint32_t)out->used) {
                 isio.usb_drop_cnt += (uint32_t)out->used - sent;
-                time_stop(utxhdl, NULL);
             }
         } else {
             isio.usb_drop_cnt += out->used;
