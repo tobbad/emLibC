@@ -16,7 +16,8 @@
 #define TIME_USE_SYSTICK
 #define NOW time_systick_ns()
 #else
-#define NOW (DWT->CYCCNT * _time.ccnt2ns)
+// Ganzzahlig: (CYCCNT * float) loeste bei grossen Zaehlerstaenden nur ~4 us auf
+#define NOW ((int64_t)(((uint64_t)DWT->CYCCNT * 1000000000ULL) / _time.clk_Hz))
 #endif
 
 typedef struct time_meas_s {
@@ -26,8 +27,8 @@ typedef struct time_meas_s {
     int64_t  duration_ns;
     uint32_t tick_duration;
     uint32_t  count;
-    uint32_t _tick_duration;  // Storage for acculumated duration data in pause
-    int64_t  _duration_ns; // Storage for acculumated duration data in pause
+    uint32_t _tick_duration;   // Storage for acculumated duration data in pause
+    int64_t  _duration_ns;     // Storage for acculumated duration data in pause
     uint32_t  _count;          // Storage for acculumated duration data in pause
     int64_t baud;
     char line[TIME_MEAS_CHAR_PER_LINE + 1];
@@ -45,7 +46,9 @@ typedef struct time_single_s {
     int32_t max_cnt;
     mode_e mode;
     uint8_t name[LINE_CHAR];
+    bool running; // time_start() ohne time_stop()
 } time_single_t;
+
 
 typedef struct timem_s {
     time_single_t time[TIME_DEV_CNT];
@@ -121,7 +124,8 @@ time_handle_t time_new(char *name) {
         if ((_time.used & (1 << hdl)) == 0) {
             _time.used |= (1 << hdl);
             time_reset(hdl);
-            memcpy(_time.time[hdl].name, name, len);
+            time_single_t * hTime = &_time.time[hdl];
+            memcpy(hTime->name, name, len);
             return hdl;
         }
     }
@@ -133,8 +137,9 @@ void time_delete(time_handle_t hdl) {
     // clang-format off
     if (!_time.init) return;
     // clang-format on
-    if (time_check_hdl(hdl) == EM_OK) {
-        printf("Delete handler %s (%d)" NL, _time.time[hdl].name, hdl);
+    if (time_check_hdl(hdl) == EM_OK){
+        time_single_t *hTime = &_time.time[hdl];
+        printf("Delete handler %s (%d)" NL, hTime->name, hdl);
         _time.used &= ~(1U << hdl); /* Bit des Handles loeschen, nicht die Nummer XORen */
     } else {
         printf("*** Cannot delete handler (%d)" NL, hdl);
@@ -148,7 +153,8 @@ em_msg time_set_mode(time_handle_t hdl, mode_e mode) {
     if (!_time.init) return res;
     // clang-format on
     res = EM_OK;
-    _time.time[hdl].mode = mode;
+    time_single_t* hTime = &_time.time[hdl];
+    hTime->mode = mode;
     return res;
 }
 
@@ -156,15 +162,17 @@ mode_e time_get_mode(time_handle_t hdl) {
     // clang-format off
     if (time_check_hdl(hdl) == EM_ERR) return EM_ERR;
     if (!_time.init) return EM_ERR;
-    // clang-format on
-    return _time.time[hdl].mode;
+    // clang-format off
+    time_single_t *hTime = &_time.time[hdl];
+    return hTime->mode;
 }
 
 int8_t time_get_max(time_handle_t hdl) {
     em_msg res = EM_ERR;
     if (time_check_hdl(hdl) == EM_ERR)
         return res;
-    return _time.time[hdl].max;
+    time_single_t * hTime = &_time.time[hdl];
+    return hTime->max;
 }
 
 em_msg time_set_max(time_handle_t hdl, int8_t max) {
@@ -174,7 +182,8 @@ em_msg time_set_max(time_handle_t hdl, int8_t max) {
     if (!_time.init) return res;
     // clang-format on
     if ((max < TIME_MEAS_CNT - 1) && (max >= 0)) {
-        _time.time[hdl].max = max;
+        time_single_t *hTime = &_time.time[hdl];
+        hTime->max = max;
     }
     return res;
 }
@@ -189,10 +198,11 @@ void time_reset(time_handle_t hdl) {
     if (!_time.init) return;
     if (time_check_hdl(hdl) == EM_ERR) return;
     // clang-format on
-    memset(&_time.time[hdl].measurement, 0, sizeof(time_single_t));
-    _time.time[hdl].init_ns = time_now_ns();
-    _time.time[hdl].first_ns = -1;
-    _time.time[hdl].last_ns = -1;
+    time_single_t *hTime = &_time.time[hdl];
+    memset(&hTime->measurement, 0, sizeof(time_single_t));
+    hTime->init_ns = time_now_ns();
+    hTime->first_ns = -1;
+    hTime->last_ns = -1;
 }
 
 void time_start(time_handle_t hdl, uint8_t count, uint8_t *ptr, cycle_t *cycle) {
@@ -203,29 +213,33 @@ void time_start(time_handle_t hdl, uint8_t count, uint8_t *ptr, cycle_t *cycle) 
     uint8_t len = (ptr != NULL) ? strlen((char *)ptr) : 0;
     len = MIN(len, TIME_MEAS_CHAR_PER_LINE);
     int64_t now_ns = NOW;
-    if (_time.time[hdl].first_ns < 0) {
-        _time.time[hdl].first_ns = now_ns;
+    time_single_t * hTime = &_time.time[hdl];
+    if (hTime->first_ns < 0) {
+        hTime->first_ns = now_ns;
     }
-    if (_time.time[hdl].idx >= 0) {
-        _time.time[hdl].last_start_ns = now_ns;
-        _time.time[hdl].last_ns = now_ns;
-        _time.time[hdl].measurement[_time.time[hdl].idx].count = count;
-        _time.time[hdl].measurement[_time.time[hdl].idx].tick_start = HAL_GetTick();
-        if (_time.time[hdl].mode & SSSC) {
+    if (hTime->idx >= 0) {
+        time_meas_t *iTime;
+        hTime->last_start_ns = now_ns;
+        hTime->last_ns = now_ns;
+        iTime = &hTime->measurement[hTime->idx];
+        iTime->count = count;
+        iTime->tick_start = HAL_GetTick();
+        if (hTime->mode & SSSC) {
             char *str = cycle_string(cycle);
             count = strlen(str);
             len = MIN(count, TIME_MEAS_CHAR_PER_LINE);
-            memcpy((void *)_time.time[hdl].measurement[_time.time[hdl].idx].line, str, len);
+            memcpy((void *)iTime->line, str, len);
         } else if (ptr != NULL) {
             len = MIN(count, TIME_MEAS_CHAR_PER_LINE);
-            memcpy((uint8_t *)_time.time[hdl].measurement[_time.time[hdl].idx].line, ptr, len);
+            memcpy((uint8_t *)iTime->line, ptr, len);
         } else {
             len = 0;
         }
         /* line[] hat TIME_MEAS_CHAR_PER_LINE+1 Bytes -> Terminator an [len]. */
-        _time.time[hdl].measurement[_time.time[hdl].idx].line[len] = 0;
-        _time.time[hdl].measurement[_time.time[hdl].idx].start_ns = now_ns;
-        _time.time[hdl].max_cnt += count;
+        iTime->line[len] = 0;
+        iTime->start_ns = now_ns;
+        hTime->max_cnt += count;
+        hTime->running = true;
     }
 }
 
@@ -234,9 +248,11 @@ void time_pause(time_handle_t hdl) {
     if (time_check_hdl(hdl) == EM_ERR) return;
     if (!_time.init) return;
     // clang-format
-    _time.time[hdl].measurement[_time.time[hdl].idx]._duration_ns = _time.time[hdl].measurement[_time.time[hdl].idx].duration_ns;
-    _time.time[hdl].measurement[_time.time[hdl].idx]._tick_duration  = _time.time[hdl].measurement[_time.time[hdl].idx].tick_duration;
-    _time.time[hdl].measurement[_time.time[hdl].idx]._count =_time.time[hdl].measurement[_time.time[hdl].idx].count;
+    time_single_t * hTime = &_time.time[hdl];
+    time_meas_t * iTime = &hTime->measurement[hTime->idx];
+    iTime->_duration_ns = iTime->duration_ns;
+    iTime->_tick_duration  = iTime->tick_duration;
+    iTime->_count =iTime->count;
 }
 
 void time_resume(time_handle_t hdl) {
@@ -245,10 +261,12 @@ void time_resume(time_handle_t hdl) {
     if (!_time.init) return;
     // clang-format
     int64_t now_ns = NOW;
-    _time.time[hdl].measurement[_time.time[hdl].idx].start_ns = now_ns;
-    _time.time[hdl].measurement[_time.time[hdl].idx]._duration_ns = _time.time[hdl].measurement[_time.time[hdl].idx].duration_ns;
-    _time.time[hdl].measurement[_time.time[hdl].idx]._tick_duration  = _time.time[hdl].measurement[_time.time[hdl].idx].tick_duration;
-    _time.time[hdl].measurement[_time.time[hdl].idx]._count =_time.time[hdl].measurement[_time.time[hdl].idx].count;
+    time_single_t * hTime = &_time.time[hdl];
+    time_meas_t *iTime = &hTime->measurement[hTime->idx];
+    iTime->start_ns = now_ns;
+    iTime->_duration_ns = iTime->duration_ns;
+    iTime->_tick_duration  = iTime->tick_duration;
+    iTime->_count =iTime->count;
 }
 
 void time_stop(time_handle_t hdl, uint8_t *ptr) {
@@ -256,35 +274,48 @@ void time_stop(time_handle_t hdl, uint8_t *ptr) {
     if (time_check_hdl(hdl) == EM_ERR) return;
     if (!_time.init) return;
     // clang-format on
-    if (_time.time[hdl].idx >= 0) {
+    // Stop ohne Start: start_ns waere veraltet (oder 0) -> keine Messung
+    if (!_time.time[hdl].running) return;
+    _time.time[hdl].running = false;
+    time_single_t * hTime = &_time.time[hdl];
+    if (hTime->idx >= 0) {
+        time_single_t *hTime = &_time.time[hdl];
+        time_meas_t *iTime = &hTime->measurement[hTime->idx];
         if (ptr != NULL) {
             uint8_t len = strlen((char *)ptr);
             len = MIN(len, TIME_MEAS_CHAR_PER_LINE);
-            memcpy((uint8_t *)_time.time[hdl].measurement[_time.time[hdl].idx].line, ptr, len);
-            _time.time[hdl].measurement[_time.time[hdl].idx].line[len] = 0;
+            memcpy((uint8_t *)iTime->line, ptr, len);
+            iTime->line[len] = 0;
         }
         int64_t now_ns = NOW;
-        _time.time[hdl].measurement[_time.time[hdl].idx].duration_ns = now_ns;
+        iTime->duration_ns = now_ns;
         float max_cnt = _time.time[hdl].max_cnt;
         float baud = (_time.time[hdl].last_start_ns - _time.time[hdl].first_ns) / (max_cnt);
         if (baud > _time.time[hdl].max_baud) {
-            _time.time[hdl].last_ns = _time.time[hdl].measurement[_time.time[hdl].idx].duration_ns;
+            _time.time[hdl].last_ns = iTime->duration_ns;
             _time.time[hdl].max_baud = baud;
         }
-        _time.time[hdl].measurement[_time.time[hdl].idx].duration_ns =
-            (_time.time[hdl].measurement[_time.time[hdl].idx].duration_ns -
-             _time.time[hdl].measurement[_time.time[hdl].idx].start_ns);
-        _time.time[hdl].measurement[_time.time[hdl].idx].baud =
-            _time.time[hdl].measurement[_time.time[hdl].idx].count * 8000000000 /
-            _time.time[hdl].measurement[_time.time[hdl].idx].duration_ns;
-        _time.time[hdl].measurement[_time.time[hdl].idx].tick_stop = HAL_GetTick();
-        _time.time[hdl].measurement[_time.time[hdl].idx].tick_duration =
-            _time.time[hdl].measurement[_time.time[hdl].idx].tick_stop -
-            _time.time[hdl].measurement[_time.time[hdl].idx].tick_start;
-        _time.time[hdl].idx =
-            _time.time[hdl].max + (_time.time[hdl].idx + 1 - _time.time[hdl].max) % (TIME_MEAS_CNT - _time.time[hdl].max);
-        if ((_time.time[hdl].idx == 0) && (_time.time[hdl].mode & ONESHOT)) {
-            _time.time[hdl].idx = -1;
+        iTime->duration_ns =
+            (iTime->duration_ns -
+             iTime->start_ns);
+#ifndef TIME_USE_SYSTICK
+        if (iTime->duration_ns < 0) { // CYCCNT uebergelaufen
+            iTime->duration_ns +=
+                (int64_t)((1ULL << 32) * 1000000000ULL / _time.clk_Hz);
+        }
+#endif
+        iTime->baud =
+            (iTime->duration_ns > 0) ?
+            iTime->count * 8000000000 /
+            iTime->duration_ns : 0;
+        iTime->tick_stop = HAL_GetTick();
+        iTime->tick_duration =
+            iTime->tick_stop -
+            iTime->tick_start;
+        hTime->idx =
+            _time.time[hdl].max + (hTime->idx + 1 - _time.time[hdl].max) % (TIME_MEAS_CNT - _time.time[hdl].max);
+        if ((hTime->idx == 0) && (_time.time[hdl].mode & ONESHOT)) {
+            hTime->idx = -1;
             _time.doLoop = false;
         }
     }
@@ -338,7 +369,7 @@ void time_print(time_handle_t hdl, char *titel, bool python, bool timing) {
         duration_tick = _time.time[hdl].measurement[i].tick_duration;
         count = _time.time[hdl].measurement[i].count;
         baud = _time.time[hdl].measurement[i].baud;
-        // tick_start = _time.time[hdl].measurement[_time.time[hdl].idx].tick_start;
+        // tick_start = iTime->tick_start;
         if (python) {
             printf("    [ %4ld, %9" PRId64 ", %3ld, %8" PRId64 " ]," NL, duration_tick, duration_ns, count, baud);
         } else {
