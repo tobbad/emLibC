@@ -142,7 +142,6 @@ em_msg cycle_dec_ka(cycle_t *cycle);
 em_msg cycle_set_idx(cycle_t *cycle, uint8_t idx);
 em_msg cycle_idx_increment(cycle_t *cycle);
 em_msg cycle_monce_in_cycle(cycle_t *cycle);
-
 // Keep alive
 em_msg cycle_reset_ka(cycle_t *cycle);
 bool cycle_is_ka(cycle_t *cycle);
