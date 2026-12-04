@@ -276,7 +276,8 @@ void time_stop(time_handle_t hdl, uint8_t *ptr) {
     // clang-format on
     // Stop ohne Start: start_ns waere veraltet (oder 0) -> keine Messung
     if (!_time.time[hdl].running) return;
-    _time.time[hdl].running = false;
+    time_single_t * hTime = &_time.time[hdl];
+    hTime->running = false;
     if (hTime->idx >= 0) {
         time_single_t * hTime = &_time.time[hdl];
         time_meas_t *iTime = &hTime->measurement[hTime->idx];
