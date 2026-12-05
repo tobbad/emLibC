@@ -253,10 +253,6 @@ int _write(int32_t file, uint8_t *ptr, int32_t txLen) {
     if (out->used == 0) {
         return txLen;
     }
-    if (isio.mode & MEASURE_BYTE_PER_SECONDS) {
-        time_auto(stxhdl, out->used, out->mem, isio.cycle);
-        return txLen;
-    }
     if (isio.mode & USE_USB) {
 #ifdef HAL_PCD_MODULE_ENABLED
 #ifdef USE_TINY_USB
