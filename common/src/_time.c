@@ -236,7 +236,6 @@ void time_start(time_handle_t hdl, uint8_t count, uint8_t *ptr, cycle_t *cycle) 
         } else {
             len = 0;
         }
-        /* line[] hat TIME_MEAS_CHAR_PER_LINE+1 Bytes -> Terminator an [len]. */
         iTime->line[len] = 0;
         hTime->bytes_cnt += count;
         hTime->running   = true;
