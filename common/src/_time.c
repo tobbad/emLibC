@@ -20,17 +20,20 @@
 #define NOW ((int64_t)(((uint64_t)DWT->CYCCNT * 1000000000ULL) / _time.clk_Hz))
 #endif
 
+#define TIME_MEASURE_STR "timehdl"
+
 typedef struct time_meas_s {
-    uint32_t tick_start;
-    uint32_t tick_stop;
-    int64_t  start_ns;
-    int64_t  duration_ns;
-    int64_t _duration_ns;     // Storage for acculumated duration data in pause
-    uint32_t tick_duration;
-    uint32_t  count;
-    uint32_t _tick_duration;   // Storage for acculumated duration data in pause
-    uint32_t  _count;          // Storage for acculumated duration data in pause
-    int64_t baud;
+    uint32_t   tick_start;
+    uint32_t   tick_stop;
+    int64_t    start_ns;
+    int64_t    duration_ns;
+    int64_t    max_duration_ns;
+    int64_t   _duration_ns;     // Storage for acculumated duration data in pause
+    uint32_t   tick_duration;
+    uint32_t   max_tick_duration;
+    uint32_t  _tick_duration;   // Storage for acculumated duration data in pause
+    uint32_t   count;
+    int64_t   baud;
     char line[TIME_MEAS_CHAR_PER_LINE + 1];
 } time_meas_t;
 
@@ -45,6 +48,7 @@ typedef struct time_single_s {
     float    max_baud;
     int32_t  bytes_cnt;
     mode_e   mode;
+    bool     isTimeMeasure;
     uint8_t  name[LINE_CHAR];
     bool     running; // time_start() ohne time_stop()
 } time_single_t;
@@ -125,6 +129,8 @@ time_handle_t time_new(char *name) {
             _time.used |= (1 << hdl);
             time_single_t * hTime = &_time.time[hdl];
             memcpy(hTime->name, name, len);
+            int resStringCmp = strcmp(name, TIME_MEASURE_STR);
+            hTime->isTimeMeasure = (resStringCmp==0);
             hTime->init_ns = NOW;
             return hdl;
         }
@@ -191,11 +197,6 @@ em_msg time_set_max(time_handle_t hdl, int8_t max) {
     return res;
 }
 
-int64_t time_now_ns(void) { return NOW; }
-
-
-// Handle the single measurement
-
 void time_reset(time_handle_t hdl) {
     // clang-format off
     if (!_time.init) return;
@@ -203,7 +204,7 @@ void time_reset(time_handle_t hdl) {
     // clang-format on
     time_single_t *hTime = &_time.time[hdl];
     memset(&hTime->measurement, 0, sizeof(time_single_t));
-    hTime->init_ns = time_now_ns();
+    hTime->init_ns = NOW;
     hTime->first_ns = -1;
     hTime->maxBaud_ns = -1;
 }
@@ -219,7 +220,16 @@ void time_start(time_handle_t hdl, uint8_t count, uint8_t *ptr, cycle_t *cycle) 
     if (hTime->first_ns < 0) {
         hTime->first_ns = NOW;
     }
-    if (hTime->idx >= 0) {
+    uint8_t idx = hTime->idx;
+    if (hTime->isTimeMeasure){
+        for (uint8_t i=0;i<TIME_MEAS_CNT;i++){
+            if (strcmp((char*)ptr, hTime->name)==0){
+                idx = i;
+                printf("Match %s == %s"NL, (char*)ptr ,hTime->name);
+            }
+        }
+    }
+    if (idx >= 0) {
         time_meas_t * iTime = &hTime->measurement[hTime->idx];
         iTime->start_ns      = NOW;
         hTime->maxBaud_ns    = 0;
@@ -306,7 +316,11 @@ void time_print(time_handle_t hdl, char *titel, bool python, bool timing) {
         printf("data = {\"timing\":[" NL);
     } else {
         if (timing) {
-            printf("//    Text                   tick  duration_ns  count     baud " NL);
+            if (hTime->isTimeMeasure){
+                printf("//    Text                   tick  duration_ns   " NL);
+            } else {
+                printf("//    Text                   tick  duration_ns  count     baud " NL);
+            }
         } else {
             if (hTime->mode & SSSC) {
                 printf("//    (      c  s  ss)        tick , duration_ns count  baud " NL);
@@ -336,7 +350,11 @@ void time_print(time_handle_t hdl, char *titel, bool python, bool timing) {
                 printf("    [ %-20s , %4ld, %10" PRId64 ", %3ld, %8" PRId64 " ]," NL, txt, duration_tick, duration_ns, count,
                        baud);
             } else {
-                printf("    [ %4ld, %10" PRId64 ", %4ld, %8" PRId64 " ]," NL, duration_tick, duration_ns, count, baud);
+                if (hTime->isTimeMeasure){
+                    printf("//    Text                   tick  duration_ns   " NL);
+                } else {
+                    printf("    [ %4ld, %10" PRId64 ", %4ld, %8" PRId64 " ]," NL, duration_tick, duration_ns, count, baud);
+                }
             }
         }
     }
