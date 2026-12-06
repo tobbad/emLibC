@@ -9,6 +9,7 @@
 #include "cycle.h"
 #include "serial.h"
 #include <inttypes.h>
+#include "statistics.h"
 #define LINE_CHAR 10
 /* Cortex-M0/M0+ (ARMv6-M, z.B. STM32L0) haben keinen DWT->CYCCNT.
  * Dort wird die Zeit aus HAL-Tick (ms) + SysTick->VAL (Sub-ms) gebildet. */
@@ -23,17 +24,19 @@
 #define TIME_MEASURE_STR "timehdl"
 
 typedef struct time_meas_s {
-    uint32_t   tick_start;
-    uint32_t   tick_stop;
-    int64_t    start_ns;
-    int64_t    duration_ns;
-    int64_t    max_duration_ns;
-    int64_t   _duration_ns;     // Storage for acculumated duration data in pause
-    uint32_t   tick_duration;
-    uint32_t   max_tick_duration;
-    uint32_t  _tick_duration;   // Storage for acculumated duration data in pause
-    uint32_t   count;
-    int64_t   baud;
+    uint32_t     tick_start;
+    uint32_t     tick_stop;
+    int64_t      start_ns;
+    int64_t      duration_ns;
+    statistics_t sduration;
+    int64_t      max_duration_ns;
+    int64_t     _duration_ns;     // Storage for acculumated duration data in pause
+    uint32_t     tick_duration;
+    statistics_t stick_duration;
+    uint32_t     max_tick_duration;
+    uint32_t    _tick_duration;   // Storage for acculumated duration data in pause
+    uint32_t     count;
+    int64_t      baud;
     char line[TIME_MEAS_CHAR_PER_LINE + 1];
 } time_meas_t;
 
@@ -49,7 +52,7 @@ typedef struct time_single_s {
     int32_t  bytes_cnt;
     mode_e   mode;
     bool     isTimeMeasure;
-    uint8_t  name[LINE_CHAR];
+    char     name[LINE_CHAR];
     bool     running; // time_start() ohne time_stop()
 } time_single_t;
 
@@ -118,8 +121,8 @@ void time_init() {
 
 time_handle_t time_new(char *name) {
     // clang-format off
-    if (!_time.init) return -1;
     if (!name) return -1;
+    if (!_time.init) return -1;
     // clang-format on
     uint8_t len = strlen((char *)name);
     /* name-Feld ist LINE_CHAR gross -- nicht darüber hinaus kopieren. */
@@ -191,9 +194,8 @@ em_msg time_set_max(time_handle_t hdl, int8_t max) {
     if ((max < TIME_MEAS_CNT - 1) && (max >= 0)) {
         time_single_t *hTime = &_time.time[hdl];
         hTime->max = max;
+        res = EM_OK;
     }
-    time_single_t *hTime = &_time.time[hdl];
-    hTime->max = max;
     return res;
 }
 
@@ -204,6 +206,11 @@ void time_reset(time_handle_t hdl) {
     // clang-format on
     time_single_t *hTime = &_time.time[hdl];
     memset(&hTime->measurement, 0, sizeof(time_single_t));
+    for (uint8_t i=0;i<TIME_MEAS_CNT;i++){
+        time_meas_t * iTime = &hTime->measurement[i];
+        statistics_init(&iTime->sduration, "ns");
+        statistics_init(&iTime->stick_duration, "");
+    }
     hTime->init_ns = NOW;
     hTime->first_ns = -1;
     hTime->maxBaud_ns = -1;
@@ -214,23 +221,26 @@ void time_start(time_handle_t hdl, uint8_t count, uint8_t *ptr, cycle_t *cycle) 
     if (!_time.init) return;
     if (time_check_hdl(hdl) == EM_ERR) return;
     // clang-format on
-    uint8_t len = (ptr != NULL) ? strlen((char *)ptr) : 0;
-    len = MIN(len, TIME_MEAS_CHAR_PER_LINE);
     time_single_t * hTime = &_time.time[hdl];
     if (hTime->first_ns < 0) {
         hTime->first_ns = NOW;
     }
-    uint8_t idx = hTime->idx;
-    if (hTime->isTimeMeasure){
+
+    int8_t idx = hTime->idx;
+#if 0
+    if ((hTime->isTimeMeasure) && ptr){
         for (uint8_t i=0;i<TIME_MEAS_CNT;i++){
-            if (strcmp((char*)ptr, hTime->name)==0){
+            time_meas_t * iTime = &hTime->measurement[i];
+            if (strlen(iTime->line)==0) continue;
+            if (strcmp((char*)ptr, iTime->line)==0){
                 idx = i;
-                printf("Match %s == %s"NL, (char*)ptr ,hTime->name);
             }
         }
     }
+#endif
     if (idx >= 0) {
-        time_meas_t * iTime = &hTime->measurement[hTime->idx];
+        uint8_t len;
+        time_meas_t * iTime = &hTime->measurement[idx];
         iTime->start_ns      = NOW;
         hTime->maxBaud_ns    = 0;
         iTime->count         = count;
@@ -241,7 +251,8 @@ void time_start(time_handle_t hdl, uint8_t count, uint8_t *ptr, cycle_t *cycle) 
             len = MIN(count, TIME_MEAS_CHAR_PER_LINE);
             memcpy((void *)iTime->line, str, len);
         } else if (ptr != NULL) {
-            len = MIN(count, TIME_MEAS_CHAR_PER_LINE);
+            len = strlen((char *)ptr);
+            len = MIN(len, TIME_MEAS_CHAR_PER_LINE);
             memcpy((uint8_t *)iTime->line, ptr, len);
         } else {
             len = 0;
@@ -270,23 +281,25 @@ void time_stop(time_handle_t hdl, uint8_t *ptr) {
             iTime->line[len] = 0;
         }
         iTime->duration_ns = NOW-iTime->start_ns;
+ #ifndef TIME_USE_SYSTICK
+        if (iTime->duration_ns < 0) { // CYCCNT uebergelaufen
+            iTime->duration_ns +=
+                (int64_t)((1ULL << 32) * 1000000000ULL / _time.clk_Hz);
+        }
+#endif
+        statistics_update(&iTime->sduration, iTime->duration_ns);
         float max_cnt = hTime->bytes_cnt;
         float baud = (iTime->start_ns - hTime->first_ns) / (max_cnt);
         if (baud > hTime->max_baud) {
             hTime->maxBaud_ns = iTime->duration_ns;
             hTime->max_baud = baud;
         }
-#ifndef TIME_USE_SYSTICK
-        if (iTime->duration_ns < 0) { // CYCCNT uebergelaufen
-            iTime->duration_ns +=
-                (int64_t)((1ULL << 32) * 1000000000ULL / _time.clk_Hz);
-        }
-#endif
         iTime->baud = (iTime->duration_ns > 0) ?
             iTime->count * 8000000000 /
             iTime->duration_ns : 0;
         iTime->tick_stop = HAL_GetTick();
         iTime->tick_duration = (iTime->tick_stop - iTime->tick_start);
+        statistics_update(&iTime->stick_duration, (int64_t)iTime->tick_duration);
         hTime->idx = hTime->max +(hTime->idx + 1 - hTime->max) % (TIME_MEAS_CNT - hTime->max);
         if ((hTime->idx == TIME_MEAS_CNT) && (hTime->mode & ONESHOT)) {
             hTime->idx = -1;
@@ -317,15 +330,15 @@ void time_print(time_handle_t hdl, char *titel, bool python, bool timing) {
     } else {
         if (timing) {
             if (hTime->isTimeMeasure){
-                printf("//    Text                   tick  duration_ns   " NL);
+                printf("[//  text                        mean              cnt        max  " NL);
             } else {
-                printf("//    Text                   tick  duration_ns  count     baud " NL);
+                printf("[//    Text                   tick  duration_ns  count     baud " NL);
             }
         } else {
             if (hTime->mode & SSSC) {
-                printf("//    (      c  s  ss)        tick , duration_ns count  baud " NL);
+                printf("[//    (      c  s  ss)        tick , duration_ns count  baud " NL);
             } else {
-                printf("//     tick, duration_ns count  baud " NL);
+                printf("[//     tick, duration_ns count  baud " NL);
             }
         }
     }
@@ -347,14 +360,16 @@ void time_print(time_handle_t hdl, char *titel, bool python, bool timing) {
         } else {
             if ((timing) | (hTime->mode & SSSC)) {
                 char *txt = iTime->line;
-                printf("    [ %-20s , %4ld, %10" PRId64 ", %3ld, %8" PRId64 " ]," NL, txt, duration_tick, duration_ns, count,
-                       baud);
-            } else {
                 if (hTime->isTimeMeasure){
-                    printf("//    Text                   tick  duration_ns   " NL);
+                    char *str = statistics_str(&iTime->sduration);
+                    //char *str = statistics_str(&iTime->stick_duration);
+                    printf("    [%-20s, %s ]," NL, txt, str);
                 } else {
                     printf("    [ %4ld, %10" PRId64 ", %4ld, %8" PRId64 " ]," NL, duration_tick, duration_ns, count, baud);
                 }
+
+           } else {
+                printf("    [ %4ld, %10" PRId64 ", %4ld, %8" PRId64 " ]," NL, duration_tick, duration_ns, count, baud);
             }
         }
     }

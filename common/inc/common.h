@@ -104,18 +104,13 @@ typedef enum {
 
 #define HISTORY_SIZE   8
 
-typedef union {
-    const uint8_t *cptr;
-    uint8_t *ptr;
-} cPtrAway_u;
-
 typedef enum { hexnum = 0x10, ascii = 0x20, _float = 0x40, nonasci = 0x80 } type_e;
 
 #define DEV_CNT 1
 
 typedef struct idx2str_s {
-    char *str;
-    uint8_t idx;
+    char    *str;
+    int8_t  idx;
 } idx2str_t;
 
 typedef struct idxa2str_s {
