@@ -859,7 +859,7 @@ em_msg cycle_print(cycle_t *cycle, char *title) {
         printf("%s" NL, title);
     }
     if (title==NULL){
-        printf("aSS=%d;aSlot=0x%1x;cycle=%5d;myRole=%s;mySlot=0x%x1x;master=0x%1x;sAge=%d;mAge=%d"NL,  cycle_act_sub_slot(cycle), cycle_act_slot(cycle),
+        printf("aSS=%d;aSlot=0x%1x;cycle=%5d;myRole=%s;mySlot=0x%1x;master=0x%1x;sAge=%d;mAge=%d"NL,  cycle_act_sub_slot(cycle), cycle_act_slot(cycle),
                 cycle_cycle(cycle), cycle_role_str(cycle), cycle_get_slot(cycle), cycle->master, cycle->slaveAge, cycle->masterAge);
         return EM_OK;
     }
