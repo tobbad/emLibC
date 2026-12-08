@@ -342,8 +342,11 @@ em_msg  cycle_set_role(cycle_t *cycle, dev_role_e role_type){
     if (cycle->role !=NOT_SET) return EM_ERR;
     if (cycle_role_ok(role_type)==EM_ERR) return EM_ERR;
     // clang-format on
-    cycle->role = role_type;
-    return EM_OK;
+    if ((cycle->role==NOT_SET) &&(cycle->master == SLOT_NOT_SET )){
+        cycle->role = role_type;
+        return EM_OK;
+    }
+    return EM_ERR;
 }
 
 bool cycle_role_is_set(cycle_t *cycle) {
