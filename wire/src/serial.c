@@ -257,6 +257,14 @@ int _write(int32_t file, uint8_t *ptr, int32_t txLen) {
 #ifdef HAL_PCD_MODULE_ENABLED
 #ifdef USE_TINY_USB
         time_start(utxhdl, out->used, out->mem, isio.cycle);
+        // tud_cdc_connected() alone can't tell "no USB cable at all" apart
+        // from "cable enumerated, but no terminal has opened the port" (same
+        // DTR-gated false either way -- see main.c's enumeration wait for the
+        // same distinction). Gate the drop count on tud_mounted() instead: no
+        // cable means nothing was ever offered to drop, so it doesn't count;
+        // mounted-but-not-connected is a real USB link nobody is reading, so
+        // it still counts, same as a mid-transfer timeout below.
+        bool mounted = tud_mounted();
         bool con = tud_cdc_connected();
         if (con) {
             static bool first = false;
@@ -281,9 +289,15 @@ int _write(int32_t file, uint8_t *ptr, int32_t txLen) {
             if (sent != (uint32_t)out->used) {
                 isio.usb_drop_cnt += (uint32_t)out->used - sent;
             }
-        } else {
+        } else if (mounted) {
             isio.usb_drop_cnt += out->used;
         }
+        // !mounted: no USB cable at all -- nothing was offered, so nothing
+        // was dropped. Previously this branch fired on every !con, which
+        // made usb_drop_cnt grow by the full console byte volume on any
+        // board that only ever runs over its UART bridge (never plugged
+        // into a USB host) -- thousands per "s" query, tracking console
+        // volume instead of real USB failures.
         // utxhdl: Zeit, die printf im USB-Zweig verbringt (Start oben, gleicher Aufruf)
         time_stop(utxhdl, NULL);
 
