@@ -86,8 +86,8 @@ idxa2str_t cyclea2str = {.cnt = ELCNT(cycle2str), .entry = (idx2str_t *)&cycle2s
 cycle_t cycle;
 cycle_t mcycle;
 
-#define SLOT_PRINT_FMT "(c:%5d, 0x%1x, %d)" // length is 19
-#define SLOT_PRINT_FMT_STR_LEN 16 + 2
+#define SLOT_PRINT_FMT "(c:%5d, 0x%1x, 0x%1x)" // length is 19
+#define SLOT_PRINT_FMT_STR_LEN 19 + 2
 
 em_msg cycle_init(cycle_t *cycle, dev_handle_t hdl, int8_t tx_ss, int8_t rx_ss, int8_t postrx, uint8_t kaCnt, TIM_HandleTypeDef *htim) {
     em_msg res = EM_ERR;
