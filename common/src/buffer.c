@@ -68,7 +68,6 @@ buffer_t *buffer_new_buffer_t(buffer_t *buffer) {
     if (res == EM_ERR) return NULL;
     size_t size = buffer->size;
     b_type_e type = buffer->type;
-    memset(buffer, 0, sizeof(buffer_t));
     buffer->mem = calloc(1, size);
     if (!buffer->mem) return NULL;
     buffer->type = type;
@@ -89,6 +88,15 @@ buffer_t *buffer_reset(buffer_t *buffer) {
     //buffer->id = 0; darf nicht gemacht werden weil sonst der buffer poll verschossen wird
     buffer->state = BUFFER_READY;
     return buffer;
+}
+
+em_msg buffer_ready(buffer_t *buffer) {
+    // clang-format off
+    em_msg res = buffer_check(buffer, false);
+    if (buffer_check(buffer, false) == EM_ERR) return res;
+    // clang-format on
+    buffer->state = BUFFER_READY;
+    return EM_OK;
 }
 
 em_msg buffer_clear(buffer_t *buffer) {

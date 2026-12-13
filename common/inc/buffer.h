@@ -50,6 +50,7 @@ int16_t    buffer_writeable(const buffer_t *buffer);
 bool       buffer_try_claim(buffer_t *b);
 int16_t    buffer_used(const buffer_t *buffer);
 buffer_t * buffer_reset(buffer_t *buffer);
+em_msg     buffer_ready(buffer_t *buffer);
 em_msg     buffer_clear(buffer_t *buffer);
 em_msg     buffer_strip(buffer_t *buffer);
 em_msg     buffer_tolower(buffer_t *buffer);

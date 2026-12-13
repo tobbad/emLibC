@@ -415,6 +415,12 @@ static int16_t serial_scan(dev_handle_t dev) {
         time_stop(urxhdl, NULL);
         return isio.buffer[SIO_RX]->used;
     }
+    if (isio.buffer[SIO_RX]->state == BUFFER_USED) {
+        serial_apply_change(isio.buffer[SIO_RX]->mem);
+        buffer_ready(isio.buffer[SIO_RX]);
+        time_stop(srxhdl, NULL);
+        return state_get_dirty(&isio.state);
+    }
 #endif
     if (serial_rx_line() == 0) {
         return 0;
@@ -710,18 +716,14 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t size) {
     if (HAL_UARTEx_GetRxEventType(huart) == HAL_UART_RXEVENT_HT) {
         return;
     }
-    buffer_t *rx    = isio.buffer[SIO_RX];
-    int16_t   start = rx->used;
-    rx->used        = MIN((int16_t)(start + size), (int16_t)(rx->size - 1));
-    if (rx->used > start) {
-        isio.rx_tick = HAL_GetTick();
-        rx->state    = BUFFER_USED;
-        for (int16_t i = start; i < rx->used; i++) {
-            // ENTER: GTKTerm sends only CR, Docklight CR, LF or CR LF.
-            if ((rx->mem[i] == '\r') || (rx->mem[i] == '\n')) {
-                rx->state = BUFFER_READY;   // input complete
-                break;
-            }
+    uint8_t toCopy = MIN((int16_t)(isio.buffer[SIO_RX]->used + size), (int16_t)(isio.buffer[SIO_RX]->size - 1));
+    isio.rx_tick = HAL_GetTick();
+    isio.buffer[SIO_RX]->state    = BUFFER_USED;
+    for (int16_t i = isio.buffer[SIO_RX]->used; i < toCopy; i++) {
+        // ENTER: GTKTerm sends only CR, Docklight CR, LF or CR LF.
+        if ((isio.buffer[SIO_RX]->mem[i] == '\r') || (isio.buffer[SIO_RX]->mem[i] == '\n')) {
+            isio.buffer[SIO_RX]->state = BUFFER_READY;   // input complete
+            break;
         }
     }
     return;
