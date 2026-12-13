@@ -122,7 +122,7 @@ void      serial_mode_set(print_e mode);
 print_e   serial_mode_get();
 int32_t   serial_waitForNumber(char **key);
 void      serial_set_line_mode(bool on);   // Rx: Eingabe nur bei CR/LF fertig, kein Timeout
-void      serial_rx_watchdog(void);
+em_msg    serial_rx_watchdog(void);
 em_msg    serial_tx_flush(uint32_t timeout_ms); // wait until the DMA TX queue is empty
 uint32_t  serial_uart_printf(char *line , uint16_t len);
 
