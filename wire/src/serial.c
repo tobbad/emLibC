@@ -717,7 +717,7 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t size) {
     }
     uint8_t toCopy = MIN((int16_t)(isio.buffer[SIO_RX]->used + size), (int16_t)(isio.buffer[SIO_RX]->size - 1));
     isio.rx_tick = HAL_GetTick();
-    isio.buffer[SIO_RX]->state    = BUFFER_DIRTY;
+    isio.buffer[SIO_RX]->state = BUFFER_DIRTY;
     isio.buffer[SIO_RX]->used += toCopy;
     return;
 }
