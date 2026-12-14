@@ -767,27 +767,27 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *UartHandle) {
    are cleared first - a pending ORE would abort the new reception at once.
    If the start fails, RxState stays READY and serial_rx_watchdog() retries. */
 static em_msg serial_rx_restart(void) {
-    buffer_t *rx = isio.buffer[SIO_RX];
-    if ((isio.uart == NULL) || (rx == NULL)) {
+    if ((isio.uart == NULL) || (isio.buffer[SIO_RX] == NULL)) {
         return EM_ERR;
     }
     // A complete input waits to be fetched: do not receive into it.
-    if (((rx->state == BUFFER_FREE) && (rx->used > 0)) || (isio.uart->RxState != HAL_UART_STATE_READY)) {
+    if (((isio.buffer[SIO_RX]->state == BUFFER_FREE) && (isio.buffer[SIO_RX]->used > 0)) || (isio.uart->RxState != HAL_UART_STATE_READY)) {
         return EM_OK;
     }
     // Append behind what is already there, keep one byte for the '\0'.
-    int16_t free = rx->size - 1 - rx->used;
+    int16_t free = isio.buffer[SIO_RX]->size - 1 - isio.buffer[SIO_RX]->used;
     if (free <= 0) {
-        rx->state = BUFFER_FREE;   // full: hand on what we have
+        isio.buffer[SIO_RX]->state = BUFFER_FREE;   // full: hand on what we have
         return EM_OK;
     }
+    // Clear
     __HAL_UART_CLEAR_FLAG(isio.uart, UART_CLEAR_OREF | UART_CLEAR_FEF | UART_CLEAR_NEF | UART_CLEAR_PEF);
-    if (rx->used == 0) {
+    if (isio.buffer[SIO_RX]->used == 0) {
         // Fresh input: drop a byte left in RDR while reception was stopped
         // (typically the LF of a CR LF).
         __HAL_UART_SEND_REQ(isio.uart, UART_RXDATA_FLUSH_REQUEST);
     }
-    HAL_UARTEx_ReceiveToIdle_DMA(isio.uart, &rx->mem[rx->used], (uint16_t)free);
+    HAL_UARTEx_ReceiveToIdle_DMA(isio.uart, &isio.buffer[SIO_RX]->mem[isio.buffer[SIO_RX]->used], (uint16_t)free);
     return EM_OK;
 }
 
