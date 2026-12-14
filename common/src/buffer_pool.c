@@ -66,19 +66,19 @@ buffer_t *buffer_pool_get(buffer_pool_t *bp) {
         if ((bp->next < 0) || (bp->next >= bp->buffer_cnt))
             bp->next = 0;
         buffer_t *buffer = bp->buffer[bp->next];
-        if (buffer_is_used(buffer))
+        if (buffer_is_dirty(buffer))
             return NULL;
         buffer_reset(buffer);
-        buffer->state = BUFFER_USED;
+        buffer->state = BUFFER_DIRTY;
         buffer->id = (uint8_t)bp->next;
         bp->next = (int8_t)((bp->next + 1) % bp->buffer_cnt);
         return buffer;
     }
     for (uint8_t i = 0; i < bp->buffer_cnt; i++) {
-        if (!buffer_is_used(bp->buffer[i])) {
+        if (!buffer_is_dirty(bp->buffer[i])) {
             buffer_t *buffer = bp->buffer[i];
             buffer_reset(buffer);
-            buffer->state = BUFFER_USED;
+            buffer->state = BUFFER_DIRTY;
             buffer->id = i;
             return buffer;
         }
@@ -94,7 +94,7 @@ buffer_t *buffer_pool_next_used(buffer_pool_t *bp, const buffer_t *after) {
         return NULL;
     for (uint8_t i = 1; i < bp->buffer_cnt; i++) {
         buffer_t *b = bp->buffer[(after->id + i) % bp->buffer_cnt];
-        if (buffer_is_used(b))
+        if (buffer_is_dirty(b))
             return b;
     }
     return NULL;
@@ -116,8 +116,8 @@ em_msg buffer_pool_return(buffer_pool_t *bp, buffer_t *buffer) {
         printf("buffer is  larger allowed" NL);
         return EM_ERR;
     }
-    if (buffer->state == BUFFER_USED) {
-        printf("Buffer is used" NL);
+    if (buffer->state == BUFFER_DIRTY) {
+        printf("Buffer is dirty" NL);
         return EM_ERR;
     }
     /* Pointer prüfen (gehört der Buffer wirklich zum Pool?) */

@@ -17,8 +17,8 @@ extern "C" {
 #endif
 
 typedef enum {
-    BUFFER_READY, // Buffer can be used
-    BUFFER_USED,  // Data in it, can be used (means dirty)
+    BUFFER_FREE, // Buffer can be used
+    BUFFER_DIRTY,  // Data in it, can be used (means dirty)
     BUFFER_CNT
 } state_e;
 
@@ -59,7 +59,7 @@ int16_t    buffer_transfer(buffer_t *from, buffer_t *to);
 em_msg     buffer_set(buffer_t *buffer, const uint8_t *data, int16_t size);
 em_msg     buffer_get(buffer_t *buffer, uint8_t *data, int16_t *size);
 buffer_t * buffer_get_till_end(buffer_t *buffer);
-bool       buffer_is_used(buffer_t *buffer);
+bool       buffer_is_dirty(buffer_t *buffer);
 void       buffer_print(const buffer_t *buffer, char *title);
 #ifdef __cplusplus
 }

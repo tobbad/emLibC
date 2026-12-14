@@ -7,7 +7,7 @@
 #include "buffer.h"
 #include "state.h"
 
-char *state2Str[BUFFER_CNT] = {(char *)&"BUFFER_READY", (char *)&"BUFFER_USED"};
+char *state2Str[BUFFER_CNT] = {(char *)&"BUFFER_FREE", (char *)&"BUFFER_DIRTY"};
 char *type2Str[BUFFER_CNT] = {(char *)&"LINEAR", (char *)&"RING"};
 
 em_msg buffer_check(const buffer_t *buffer, bool reduced) {
@@ -53,7 +53,7 @@ em_msg buffer_free(buffer_t *buffer) {
     // clang-format off
     // printf("buffer_free(%p)"NL, buffer);
     if (!buffer) return res;
-    if (buffer->state == BUFFER_USED){
+    if (buffer->state == BUFFER_DIRTY){
         res = EM_ERR;
     }
     // clang-format on
@@ -86,7 +86,7 @@ buffer_t *buffer_reset(buffer_t *buffer) {
     buffer->used = 0;
     buffer->first = 0;
     //buffer->id = 0; darf nicht gemacht werden weil sonst der buffer poll verschossen wird
-    buffer->state = BUFFER_READY;
+    buffer->state = BUFFER_FREE;
     return buffer;
 }
 
@@ -95,7 +95,8 @@ em_msg buffer_ready(buffer_t *buffer) {
     em_msg res = buffer_check(buffer, false);
     if (buffer_check(buffer, false) == EM_ERR) return res;
     // clang-format on
-    buffer->state = BUFFER_READY;
+    buffer->used =0;
+    buffer->state = BUFFER_FREE;
     return EM_OK;
 }
 
@@ -106,7 +107,7 @@ em_msg buffer_clear(buffer_t *buffer) {
     // clang-format on
     buffer->first = (buffer->first + buffer->used) % buffer->size;
     buffer->used = 0;
-    buffer->state = BUFFER_READY;
+    buffer->state = BUFFER_FREE;
     return res;
 };
 em_msg buffer_strip(buffer_t *buffer) {
@@ -167,7 +168,7 @@ int16_t buffer_transfer(buffer_t *from, buffer_t *to) {
     int16_t len = from->used;
 
     if (len == 0) { /* nichts zu übertragen */
-        from->state = BUFFER_READY;
+        from->state = BUFFER_FREE;
         return EM_OK;
     }
 
@@ -183,7 +184,7 @@ int16_t buffer_transfer(buffer_t *from, buffer_t *to) {
             memcpy(to->mem, from->mem, len);
             to->first = 0;
             to->used+= len;
-            to->state = BUFFER_USED;
+            to->state = BUFFER_DIRTY;
         } else {                            /* LINEAR -> RING */
             buffer_set(to, from->mem, len); /* kann nach der Prüfung nicht scheitern;
                                       setzt to->used/state selbst (Bug 3) */
@@ -193,7 +194,7 @@ int16_t buffer_transfer(buffer_t *from, buffer_t *to) {
             buffer_get(from, to->mem, &len); /* de-wrapt direkt nach to->mem, kein Scratch */
             to->first = 0;
             to->used = len;
-            to->state = BUFFER_USED;
+            to->state = BUFFER_DIRTY;
         } else { /* RING -> RING */
             /* Kein VLA (scratch[len] wäre bei großem 'used' ein Stack-Overflow):
              * in Blöcken fester Größe umkopieren. Kapazität ist oben geprüft. */
@@ -214,7 +215,7 @@ int16_t buffer_transfer(buffer_t *from, buffer_t *to) {
 
     from->used = 0; /* Quelle in ALLEN Pfaden konsistent leeren (Bug 2) */
     from->first = 0;
-    from->state = BUFFER_READY;
+    from->state = BUFFER_FREE;
     return EM_OK;
 }
 
@@ -248,7 +249,7 @@ em_msg buffer_set(buffer_t *buffer, const uint8_t *data, int16_t size) {
         }
     }
     buffer->used += size;
-    buffer->state = BUFFER_USED;
+    buffer->state = BUFFER_DIRTY;
     return EM_OK;
 }
 
@@ -289,7 +290,7 @@ em_msg buffer_get(buffer_t *buffer, uint8_t *data, int16_t *size) {
     }
 
     if (buffer->used == 0) {
-        buffer->state = BUFFER_READY;
+        buffer->state = BUFFER_FREE;
     }
 
     return EM_OK;
@@ -318,13 +319,13 @@ buffer_t *buffer_get_till_end(buffer_t *buffer) {
     _buffer.pl = _buffer.mem;
     _buffer.first = 0;
     _buffer.type = buffer->type;
-    _buffer.state = (_buffer.used > 0) ? BUFFER_USED : BUFFER_READY;
+    _buffer.state = (_buffer.used > 0) ? BUFFER_DIRTY : BUFFER_FREE;
     return &_buffer;
 }
 
-bool buffer_is_used(buffer_t *buffer) {
+bool buffer_is_dirty(buffer_t *buffer) {
     EM_RETURN_IF_NULL(buffer, false);
-    return buffer->state == BUFFER_USED;
+    return buffer->state == BUFFER_DIRTY;
 }
 
 void buffer_print(const buffer_t *buffer, char *title) {
@@ -338,7 +339,7 @@ void buffer_print(const buffer_t *buffer, char *title) {
     printf("id                  = %d" NL, buffer->id);
     printf("Data                = 0x%p" NL, buffer->mem);
     printf("buffer first        = %1d" NL, buffer->first);
-    printf("buffer used         = %d" NL, buffer_used(buffer));
+    printf("buffer state        = %s" NL, (buffer->state==BUFFER_DIRTY)?"Dirty":"Free");
     printf("buffer writable     = %d" NL, buffer_writeable(buffer));
     printf("buffer id           = %d" NL, buffer->id);
     printf("Buffer state is     = %s" NL, (buffer->state < BUFFER_CNT) ? state2Str[buffer->state] : "?");

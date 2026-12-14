@@ -182,7 +182,7 @@ uint32_t serial_get_byte_per_second() {
    UART  HAL_UARTEx_ReceiveToIdle_DMA() writes directly into
          isio.buffer[SIO_RX]->mem (appending at mem[used], line endings
          included).  HAL_UARTEx_RxEventCallback() (interrupt) adds the new
-         bytes to used and marks the buffer BUFFER_READY at CR or LF.
+         bytes to used and marks the buffer BUFFER_FREE at CR or LF.
          serial_rx_line() (main loop, called by serial_scan() and
          serial_waitForNumber()) also completes an input after
          SERIAL_RX_TIMEOUT_MS without a change (not in line mode), removes
@@ -396,7 +396,7 @@ device_t serial_io = {
 //
 // The UART DMA writes straight into isio.buffer[SIO_RX]->mem, line endings
 // included.  An input is complete once a CR or LF arrived (the Rx event callback
-// marks the buffer BUFFER_READY) or - outside line mode - once the buffer has
+// marks the buffer BUFFER_FREE) or - outside line mode - once the buffer has
 // not changed for SERIAL_RX_TIMEOUT_MS.  Only then is it applied to
 // isio.state, here in the main loop and not in the UART interrupt: printf
 // ends in a blocking HAL_UART_Transmit/USB write, and in_interrupt()
@@ -409,17 +409,16 @@ static int16_t serial_scan(dev_handle_t dev) {
 #ifdef HAL_PCD_MODULE_ENABLED
     // USB CDC: tud_cdc_rx_cb() (Core/Src/tinyUSB.c) collects into urx_buffer;
     // take it over into the Rx buffer that main.c reads (rxb).
-    if (urx_buffer.state == BUFFER_USED) {
+    if (urx_buffer.state == BUFFER_DIRTY) {
         serial_apply_change(urx_buffer.mem);
         buffer_transfer(&urx_buffer, isio.buffer[SIO_RX]);
         time_stop(urxhdl, NULL);
         return isio.buffer[SIO_RX]->used;
     }
-    if (isio.buffer[SIO_RX]->state == BUFFER_USED) {
+    if ((isio.buffer[SIO_RX]->state == BUFFER_DIRTY) ) {
         serial_apply_change(isio.buffer[SIO_RX]->mem);
-        buffer_ready(isio.buffer[SIO_RX]);
         time_stop(srxhdl, NULL);
-        return state_get_dirty(&isio.state);
+        return isio.buffer[SIO_RX]->used;
     }
 #endif
     if (serial_rx_line() == 0) {
@@ -543,7 +542,7 @@ int32_t serial_waitForNumber(char **key) {
         return EM_ERR;
     char* endptr;
 #ifdef HAL_PCD_MODULE_ENABLED
-    if (urx_buffer.state == BUFFER_USED) {
+    if (urx_buffer.state == BUFFER_DIRTY) {
         if (key != NULL)
             *key = (char *)&urx_buffer.mem[0];
         return cuint82int(&urx_buffer.mem[0]);
@@ -569,14 +568,14 @@ int32_t serial_waitForNumber(char **key) {
 }
 
 #if SERIAL_USE_POOL==1
-/* Gibt Pool-Puffer b frei: Felder zurücksetzen, zuletzt BUFFER_READY setzen
+/* Gibt Pool-Puffer b frei: Felder zurücksetzen, zuletzt BUFFER_FREE setzen
    (ab dann darf buffer_pool_get() ihn neu vergeben), danach prüft
    buffer_pool_return() ihn. */
 static void serial_release_tx(buffer_pool_t *pool, buffer_t *b) {
     if (b == NULL) {
         return;
     }
-    b->state = BUFFER_READY;   // ohne das bleibt b BUFFER_USED und wird endlos neu gesendet
+    b->state = BUFFER_FREE;   // ohne das bleibt b BUFFER_DIRTY und wird endlos neu gesendet
     buffer_pool_return(pool, b);
 }
 
@@ -620,12 +619,12 @@ static buffer_t *serial_tx_done(UART_HandleTypeDef *uart, buffer_pool_t *pool, b
    reception behind them, so a human typing "13" ("1" and "3" arrive in two
    events) ends up as one input.
 
-   An input is complete (BUFFER_READY with used > 0, reception stopped) when
+   An input is complete (BUFFER_FREE with used > 0, reception stopped) when
      - a CR or LF was received - ENTER (Rx event callback),
      - the buffer is full (serial_rx_restart(), one byte kept for the '\0'),
      - outside line mode, the buffer has not changed for SERIAL_RX_TIMEOUT_MS
        (serial_rx_line(), main loop).
-   While an input is still being collected the buffer is BUFFER_USED. */
+   While an input is still being collected the buffer is BUFFER_DIRTY. */
 
 /* Line mode: only CR or LF (ENTER) completes an input, the idle timeout is off - for
    the boot prompts, where numbers are typed by hand. */
@@ -646,7 +645,7 @@ static int16_t serial_rx_line(void) {
     // here - e.g. an invalid entry at a boot prompt, which would otherwise
     // block every new input.
     if (isio.ready[SIO_RX]) {
-        if ((isio.buffer[SIO_RX]->state == BUFFER_READY) && (isio.buffer[SIO_RX]->used > 0)) {
+        if ((isio.buffer[SIO_RX]->state == BUFFER_FREE) && (isio.buffer[SIO_RX]->used > 0)) {
             buffer_reset(isio.buffer[SIO_RX]);
         }
         isio.ready[SIO_RX] = false;
@@ -656,7 +655,7 @@ static int16_t serial_rx_line(void) {
     if (isio.buffer[SIO_RX]->used == 0) {
         return 0;
     }
-    if (isio.buffer[SIO_RX]->state != BUFFER_READY) {
+    if (isio.buffer[SIO_RX]->state != BUFFER_FREE) {
         // No line end yet: complete only after SERIAL_RX_TIMEOUT_MS without a
         // change, and only if no byte is just arriving (DMA counter unchanged).
         if (line_mode || ((HAL_GetTick() - isio.rx_tick) < SERIAL_RX_TIMEOUT_MS)) {
@@ -673,7 +672,7 @@ static int16_t serial_rx_line(void) {
             // The DMA must not write into the input while it is used.
             HAL_UART_AbortReceive(isio.uart);
         }
-        isio.buffer[SIO_RX]->state = BUFFER_READY;
+        isio.buffer[SIO_RX]->state = BUFFER_FREE;
         __set_PRIMASK(primask);
     }
     // Compact in place: every CR is dropped ("\rsd\rdd\r\n" -> "sddd"), the
@@ -718,14 +717,8 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t size) {
     }
     uint8_t toCopy = MIN((int16_t)(isio.buffer[SIO_RX]->used + size), (int16_t)(isio.buffer[SIO_RX]->size - 1));
     isio.rx_tick = HAL_GetTick();
-    isio.buffer[SIO_RX]->state    = BUFFER_USED;
-    for (int16_t i = isio.buffer[SIO_RX]->used; i < toCopy; i++) {
-        // ENTER: GTKTerm sends only CR, Docklight CR, LF or CR LF.
-        if ((isio.buffer[SIO_RX]->mem[i] == '\r') || (isio.buffer[SIO_RX]->mem[i] == '\n')) {
-            isio.buffer[SIO_RX]->state = BUFFER_READY;   // input complete
-            break;
-        }
-    }
+    isio.buffer[SIO_RX]->state    = BUFFER_DIRTY;
+    isio.buffer[SIO_RX]->used += toCopy;
     return;
 }
 
@@ -779,13 +772,13 @@ static em_msg serial_rx_restart(void) {
         return EM_ERR;
     }
     // A complete input waits to be fetched: do not receive into it.
-    if (((rx->state == BUFFER_READY) && (rx->used > 0)) || (isio.uart->RxState != HAL_UART_STATE_READY)) {
+    if (((rx->state == BUFFER_FREE) && (rx->used > 0)) || (isio.uart->RxState != HAL_UART_STATE_READY)) {
         return EM_OK;
     }
     // Append behind what is already there, keep one byte for the '\0'.
     int16_t free = rx->size - 1 - rx->used;
     if (free <= 0) {
-        rx->state = BUFFER_READY;   // full: hand on what we have
+        rx->state = BUFFER_FREE;   // full: hand on what we have
         return EM_OK;
     }
     __HAL_UART_CLEAR_FLAG(isio.uart, UART_CLEAR_OREF | UART_CLEAR_FEF | UART_CLEAR_NEF | UART_CLEAR_PEF);
