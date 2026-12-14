@@ -115,6 +115,7 @@ typedef struct isio_s {
 
 uint32_t  serial_get_byte_per_second();
 void      serial_reset_byte_per_second();
+em_msg    serial_rx_release(dev_handle_t dev);
 void      serial_reset(dev_handle_t dev);
 uint32_t  serial_overfow(void);
 uint32_t  serial_usb_drop();

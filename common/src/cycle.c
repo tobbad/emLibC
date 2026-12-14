@@ -402,14 +402,8 @@ system_state_e cycle_get_state(cycle_t *cycle) {
     if (!cycle) return SYNC_NA;
     if (!cycle->init) return SYNC_NA;
     // clang-format on
-#ifndef UNIT_TEST
-    __disable_irq();
-#endif
-    system_state_e s = cycle->sync_state;
-#ifndef UNIT_TEST
-    __enable_irq();
-#endif
-    return s;
+    // a 32 bit read cannot not be interrupted
+    return cycle->sync_state;
 }
 
 

@@ -100,15 +100,17 @@ static buffer_t *serial_tx_done(UART_HandleTypeDef *uart, buffer_pool_t *pool, b
                                 uint32_t *overflow, time_handle_t thdl, cycle_t *cycle);
 #endif
 em_msg serial_rx_watchdog(void);
-static em_msg serial_rx_restart(void);
+static em_msg serial_rx_restart(bool discard);
 static int16_t serial_rx_line(void);
 
 em_msg serial_init(dev_handle_t devh, dev_type_e dev_type, void *dev) {
     if (isio.init)
         return EM_ERR;
-    if (dev == NULL)
+    if (dev == DEV_HANDLE_NOTDEFINED)
         return EM_ERR;
     sio_t *init = dev;
+    if (init->uart == NULL)
+        return EM_ERR;
     memset(&isio, 0, sizeof(isio_t));
     isio.uart = init->uart;
     isio.cycle = init->cycle;
@@ -136,7 +138,32 @@ em_msg serial_init(dev_handle_t devh, dev_type_e dev_type, void *dev) {
     srxhdl = time_new("srxhdl");
     stxhdl = time_new("stxhdl");
     time_set_mode(stxhdl, (serial_mode_get() & ONE_SHOT) ? ONESHOT : 0);
-    return  serial_rx_restart();
+    return  serial_rx_restart(true);
+}
+
+
+/* Main loop: the input in isio.buffer[SIO_RX] has been processed - clear it
+   and restart the reception at mem[0] right away, so the gap in which a key
+   could be missed is as short as possible. */
+em_msg serial_rx_release(dev_handle_t dev){
+    em_msg res = EM_ERR;
+    if (!isio.init)
+        return res;
+
+    uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    if (isio.uart->RxState != HAL_UART_STATE_READY) {
+        HAL_UART_AbortReceive(isio.uart);   // DMA must not write while clearing
+    }
+    buffer_t *p = buffer_reset(isio.buffer[SIO_RX]);
+    if (p!=NULL){
+        res = EM_OK;
+    }
+
+    isio.ready[SIO_RX] = false;
+    serial_rx_restart(false);
+    __set_PRIMASK(primask);
+    return res;
 }
 
 print_e serial_mode_get() {
@@ -444,6 +471,7 @@ void serial_reset(dev_handle_t dev) {
 #ifdef HAL_PCD_MODULE_ENABLED
     buffer_clear(&urx_buffer);
 #endif
+    serial_rx_restart(true);
     return;
 };
 
@@ -698,13 +726,12 @@ static int16_t serial_rx_line(void) {
     isio.ready[SIO_RX] = true;   // discarded by the next call, empty lines too
     return len;
 }
-
 /**
  * @brief  Rx event (idle line, DMA transfer complete or half transfer) of
  *         HAL_UARTEx_ReceiveToIdle_DMA().
  * @param  huart UART handle
  * @param  size  bytes received since this reception was started at
- *               &mem[used]
+ *               &mem[used] - not counted from mem[0]
  */
 void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t size) {
     if (huart != isio.uart) {
@@ -715,11 +742,17 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t size) {
     if (HAL_UARTEx_GetRxEventType(huart) == HAL_UART_RXEVENT_HT) {
         return;
     }
-    uint8_t toCopy = MIN((int16_t)(isio.buffer[SIO_RX]->used + size), (int16_t)(isio.buffer[SIO_RX]->size - 1));
+    // Room the reception was started with (serial_rx_restart(): one byte is
+    // kept for the '\0').  size can never exceed it, the MIN only guards
+    // against a buffer changed behind the DMA's back.
+    int16_t room = (int16_t)(isio.buffer[SIO_RX]->size - 1 - isio.buffer[SIO_RX]->used);
+    if (room < 0) {
+        room = 0;
+    }
+    isio.buffer[SIO_RX]->used += (int16_t)MIN((int16_t)size, room);
+    isio.buffer[SIO_RX]->mem[isio.buffer[SIO_RX]->used] = '\0';
     isio.rx_tick = HAL_GetTick();
     isio.buffer[SIO_RX]->state = BUFFER_DIRTY;
-    isio.buffer[SIO_RX]->used += toCopy;
-    return;
 }
 
 void HAL_UART_TxCpltCallback(UART_HandleTypeDef *UartHandle) {
@@ -762,32 +795,28 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *UartHandle) {
     }
     return ;
 }
-
-/* (Re)start the console reception: DMA until the line goes idle.  Error flags
-   are cleared first - a pending ORE would abort the new reception at once.
-   If the start fails, RxState stays READY and serial_rx_watchdog() retries. */
-static em_msg serial_rx_restart(void) {
+/* (Re)start the console reception at mem[0]: DMA until the line goes idle.
+   Only while the buffer is empty - an input stays untouched until the main
+   loop has fetched it and released the buffer (serial_rx_release()).
+   Error flags are cleared first - a pending ORE would abort the new
+   reception at once.  If the start fails, RxState stays READY and
+   serial_rx_watchdog() retries. */
+static em_msg serial_rx_restart(bool discard) {
     if ((isio.uart == NULL) || (isio.buffer[SIO_RX] == NULL)) {
         return EM_ERR;
     }
-    // A complete input waits to be fetched: do not receive into it.
-    if (((isio.buffer[SIO_RX]->state == BUFFER_FREE) && (isio.buffer[SIO_RX]->used > 0)) || (isio.uart->RxState != HAL_UART_STATE_READY)) {
+    // Already running, or an input waits to be fetched: nothing to do.
+    if ((isio.uart->RxState != HAL_UART_STATE_READY) || (isio.buffer[SIO_RX]->used > 0)) {
         return EM_OK;
     }
-    // Append behind what is already there, keep one byte for the '\0'.
-    int16_t free = isio.buffer[SIO_RX]->size - 1 - isio.buffer[SIO_RX]->used;
-    if (free <= 0) {
-        isio.buffer[SIO_RX]->state = BUFFER_FREE;   // full: hand on what we have
-        return EM_OK;
-    }
-    // Clear
     __HAL_UART_CLEAR_FLAG(isio.uart, UART_CLEAR_OREF | UART_CLEAR_FEF | UART_CLEAR_NEF | UART_CLEAR_PEF);
-    if (isio.buffer[SIO_RX]->used == 0) {
-        // Fresh input: drop a byte left in RDR while reception was stopped
-        // (typically the LF of a CR LF).
-        __HAL_UART_SEND_REQ(isio.uart, UART_RXDATA_FLUSH_REQUEST);
+    if (discard){
+        // Deliberate reset: drop a byte that arrived while reception was stopped.
+        __HAL_UART_SEND_REQ(isio.uart, UART_RXDATA_FLUSH_REQUEST);   // RQR.RXFRQ: RXNE löschen, RDR verwerfen
     }
-    HAL_UARTEx_ReceiveToIdle_DMA(isio.uart, &isio.buffer[SIO_RX]->mem[isio.buffer[SIO_RX]->used], (uint16_t)free);
+    if (HAL_UARTEx_ReceiveToIdle_DMA(isio.uart, isio.buffer[SIO_RX]->mem, (uint16_t)(isio.buffer[SIO_RX]->size - 1)) != HAL_OK) {
+        return EM_ERR;
+    }
     return EM_OK;
 }
 
@@ -816,16 +845,19 @@ em_msg serial_tx_flush(uint32_t timeout_ms) {
    have ended silently.  Without a running reception the board ignores every
    key and every command, including the reset that would cure it. */
 em_msg serial_rx_watchdog(void) {
+    em_msg res = EM_ERR;
     if (!isio.init || isio.uart == NULL) {
-        return EM_ERR;
+        return res;
     }
     // Same state the UART interrupt changes: check and restart atomically.
     // serial_rx_restart() does nothing while a complete input waits.
     uint32_t primask = __get_PRIMASK();
     __disable_irq();
+    res = EM_OK;
     if (isio.uart->RxState == HAL_UART_STATE_READY) {
-        return serial_rx_restart();
+        serial_rx_restart(false);
     }
     __set_PRIMASK(primask);
-    return EM_ERR;
+
+    return res;
 }
