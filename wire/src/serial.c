@@ -106,7 +106,7 @@ static int16_t serial_rx_line(void);
 em_msg serial_init(dev_handle_t devh, dev_type_e dev_type, void *dev) {
     if (isio.init)
         return EM_ERR;
-    if (dev == DEV_HANDLE_NOTDEFINED)
+    if (dev == NULL)
         return EM_ERR;
     sio_t *init = dev;
     if (init->uart == NULL)
