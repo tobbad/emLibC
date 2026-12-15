@@ -146,6 +146,7 @@ static uint8_t index_2_zei(xpad_dev_t *kbd, uint8_t index) {
     uint8_t res = index % (kbd->zeile.cnt);
     return res;
 }
+
 static uint8_t index_2_spa(xpad_dev_t *kbd, uint8_t index) {
     uint8_t zei = index_2_zei(kbd, index);
     uint8_t res = index - zei * kbd->spalte.cnt;

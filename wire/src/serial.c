@@ -82,6 +82,7 @@ static volatile int8_t key_applied_res        = 0;
 static volatile em_msg key_applied_propagate  = EM_ERR;
 static volatile int8_t key_applied_value      = 0;
 buffer_t *tx_buffer;
+static char serBuf[TX_BUFFER_SIZE];
 
 #define POOL_SIZE 90
 // Höchstwartezeit in serial_mode_set() beim Umschalten DMA -> blockierend
@@ -234,34 +235,34 @@ buffer_t *serial_formatOut(uint8_t *ptr, int32_t txLen) {
 
     static uint8_t gap_idx = 0;
     uint32_t tick = 0;
-    memset(cBuf,0, TX_BUFFER_SIZE);
+    memset(serBuf, 0 , TX_BUFFER_SIZE);
     // tx_buffer ist ein Zwischenpuffer pro Aufruf.  Wurde die letzte Zeile nicht
     // weitergereicht (z.B. Pool voll), steckt sie sonst noch darin: buffer_set()
     // lehnt die neue Zeile dann ab und die alte würde erneut gesendet.
     buffer_reset(tx_buffer);
     if (isio.mode & TIMESTAMP) {
         tick = HAL_GetTick();
-        len = sprintf((char *)cBuf, "%010ld: ", tick);
+        len = sprintf((char *)serBuf, "%010ld: ", tick);
     }
     if (isio.mode & GAP_DETECT) {
-        len += sprintf((char *)&cBuf[len], " %x ", gap_idx);
+        len += sprintf((char *)&serBuf[len], " %x ", gap_idx);
         gap_idx = (gap_idx + 1) % USE_DMA_TX;
     }
     // clang-format off
     int32_t room = TX_BUFFER_SIZE - len;          // Platz nach Zeitstempel
     if (txLen <= room) {
-        memcpy(&cBuf[len], ptr, (size_t)txLen);
+        memcpy(&serBuf[len], ptr, (size_t)txLen);
         len += (int16_t)txLen;
     } else {                                      // kürzen, Zeile bleibt eine Zeile
         int32_t copy = room - (int32_t)TRUCT_NL_LEN;
         if (copy < 0) copy = 0;
-        memcpy(&cBuf[len], ptr, (size_t)copy);
+        memcpy(&serBuf[len], ptr, (size_t)copy);
         len += (int16_t)copy;
-        memcpy(&cBuf[len], TRUNCT_NL, TRUCT_NL_LEN);
+        memcpy(&serBuf[len], TRUNCT_NL, TRUCT_NL_LEN);
         len += (int16_t)TRUCT_NL_LEN;
         isio.ser_overflow++;
     }
-    buffer_set(tx_buffer, (uint8_t *)cBuf, len); // immer, auch gekürzt
+    buffer_set(tx_buffer, (uint8_t *)serBuf, len); // immer, auch gekürzt
     return tx_buffer;
 }
 
