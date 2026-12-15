@@ -317,6 +317,24 @@ int8_t cuint82int(uint8_t *mem) {
     return res;
 }
 
+
+int8_t label2int8(char label) {
+    int8_t value = label - '0';
+    if (label == ' ')
+        return -1;
+    if (value < 10)
+        return value;
+    if (value > 9) {
+        label &= 0xEF;
+        value = label - 'a' + 10;
+        if (value > MAX_STATE_CNT)
+            return -1;
+    } else {
+        return -1;
+    }
+    return value;
+}
+
 int8_t  str2int8(char *str){
     if (!str) return -1;
     int value = (int)strtol(str, NULL, 10);

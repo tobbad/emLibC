@@ -8,7 +8,7 @@
 #include "statistics.h"
 
 
-#define  FMT_BUFFER_SIZE 42
+#define  FMT_BUFFER_SIZE 48
 
 static idx2str_t phy_unit[]={
     {.str = "ns", .idx = -9},

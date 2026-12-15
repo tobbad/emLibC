@@ -156,23 +156,6 @@ static uint8_t zei_spa_2_index(xpad_dev_t *kbd, uint8_t zeile, uint8_t spalte) {
     return (uint8_t)(spalte + zeile * kbd->spalte.cnt);
 }
 
-static int8_t label2int8(char label) {
-    int8_t value = label - '0';
-    if (label == ' ')
-        return -1;
-    if (value < 10)
-        return value;
-    if (value > 9) {
-        label &= 0xEF;
-        value = label - 'a' + 10;
-        if (value > MAX_STATE_CNT)
-            return -1;
-    } else {
-        return -1;
-    }
-    return value;
-}
-
 static void xpad_set_spalten_pin(dev_handle_t devh, uint8_t spalten_nr) {
     if (!xpad_devh_valid(devh) || (mpy_xpad[devh] == NULL)) {
         printf("No valid handle on xpad_set_spalte" NL);
@@ -213,7 +196,7 @@ static uint16_t xpad_update_key(uint8_t devh, uint8_t index, bool pinVal) {
     */
     // uint8_t z,s = INDEX_2_ZEI_SPA(index);
     uint8_t z = index_2_zei(&my_xpad[devh], index);
-    uint8_t s = index_2_spa(&my_xpad[devh], index);
+    //uint8_t s = index_2_spa(&my_xpad[devh], index);
     uint8_t res = 0;
     char label;
     //	if (my_xpad[devh].key[index].current ^ my_xpad[devh].key[index].last) {

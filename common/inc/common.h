@@ -143,7 +143,7 @@ char     *uniq_idstr(char* idstr, uint8_t len);
 em_msg common_reset_crc_history(crc_history_t *hist);
 bool   common_crc_registered(crc_history_t *hist, uint16_t crc);
 em_msg common_crc_register(crc_history_t *hist, uint32_t crc);
-
+int8_t label2int8(char label);
 uint32_t csss2uint32(uint32_t cycle, uint8_t slot, uint8_t sSlot);
 uint16_t to_hex(char *out, uint16_t out_size, uint8_t *buffer, uint16_t buffer_size, bool write_asci);
 uint16_t common_crc16(const uint8_t *data_p, uint16_t length);

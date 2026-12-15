@@ -22,7 +22,7 @@ em_msg range_push(fifo_range_t *range, range_t *inRange){
     if (!range) return EM_ERR;
     if (!range->init) return EM_ERR;
     if (!inRange) return EM_ERR;
-    if (range->last == range->last) return EM_ERR;
+    if (inRange->last == range->last) return EM_ERR;
     range->range[range->first++] = *inRange;
     range->last++;
     return EM_OK;
