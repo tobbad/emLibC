@@ -446,7 +446,8 @@ em_msg cycle_doSend(cycle_t *cycle) {
 #endif
 #if OPTION_VERBOSE == 1
     if (res) {
-        cycle_text_print(cycle, "Ready to send");
+        snprintf(cBuf, TX_BUFFER_SIZE, "sAge %d, mAge %d", cycle->slaveAge, cycle->masterAge);
+        cycle_text_print(cycle, cBuf);
     }
 #endif
     return res ? EM_OK : EM_ERR;
