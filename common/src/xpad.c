@@ -94,7 +94,7 @@ static xpad_dev_t default_eight_dev = {
 static void xpad_reset(dev_handle_t devh);
 static void xpad_set_key(mkey_t *key, uint8_t cnt);
 static uint16_t xpad_read_zeile(dev_handle_t devh, uint8_t spalten_nr);
-static void xpad_set_state(dev_handle_t devh, const state_t *state);
+static void xpad_set_state(dev_handle_t devh, const state_t *from);
 
 static em_msg xpad_init(dev_handle_t devh, dev_type_e dev_type, void *dev) {
     if (dev_type == DEV_TYPE_NA)
@@ -390,12 +390,12 @@ static void xpad_reset(dev_handle_t devh) {
     return;
 }
 
-static void xpad_set_state(dev_handle_t devh, const state_t *to) {
+static void xpad_set_state(dev_handle_t devh, const state_t *from) {
     if (!xpad_devh_valid(devh) || (mpy_xpad[devh] == NULL)) {
         printf("No valid handle on reset" NL);
         return;
     }
-    state_set_state(to, &my_xpad[devh].state);
+    state_set_state(from, &my_xpad[devh].state);
     return;
 }
 

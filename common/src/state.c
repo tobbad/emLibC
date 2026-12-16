@@ -369,22 +369,22 @@ em_msg state_diff(const state_t *ref, const state_t *state, state_t *diff) {
  * If input state is not equal to the output state
  * the output state is set to dirty
  */
-bool state_merge(state_t *inState, state_t *outState) {
+bool state_merge(state_t *from, state_t *to) {
     // clang-format off
     em_msg res = EM_ERR;
-    if (state_check(inState)==EM_ERR) return res;
-    if (state_check(outState)==EM_ERR) return res;
-    if (inState->cnt != outState->cnt) return res; /* paralleler Zugriff */
+    if (state_check(from)==EM_ERR) return res;
+    if (state_check(to)==EM_ERR) return res;
+    if (from->cnt != to->cnt) return res; /* paralleler Zugriff */
     // clang-format on
-    outState->id = inState->id;
-    outState->dirty = false;
-    for (uint8_t ri = inState->first, oi = outState->first; ri < inState->first + inState->cnt; ri++, oi++) {
-        if (inState->state[ri] != outState->state[oi]) {
-            outState->dirty = true;
-            outState->state[oi] = inState->state[ri];
+    to->id = from->id;
+    to->dirty= false;
+    for (uint8_t ri = from->first, oi = to->first; ri < from->first + from->cnt; ri++, oi++) {
+        if (from->state[ri] != to->state[oi]) {
+            to->dirty = true;
+            to->state[oi] = from->state[ri];
         }
     }
-    return outState->dirty;
+    return to->dirty;
 }
 
 em_msg state_print(const state_t *state, const char *title, bool doLong, cycle_t *cycle) {
