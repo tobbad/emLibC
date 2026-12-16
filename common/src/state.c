@@ -377,7 +377,6 @@ bool state_merge(state_t *from, state_t *to) {
     if (from->cnt != to->cnt) return res; /* paralleler Zugriff */
     // clang-format on
     to->id = from->id;
-    to->dirty= false;
     for (uint8_t ri = from->first, oi = to->first; ri < from->first + from->cnt; ri++, oi++) {
         if (from->state[ri] != to->state[oi]) {
             to->dirty = true;
