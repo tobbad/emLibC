@@ -666,11 +666,11 @@ int16_t cycle_difference(cycle_t *cycle, int8_t rxSlot) {
     // [-(CYCLE_MODULO - CYCLE_SUB_SLOT_CNT) / 2, (CYCLE_MODULO - CYCLE_SUB_SLOT_CNT) / 2].
     // rxSlot is masked to a valid slot, so no caller can push lower off the ring.
     const int16_t lower = (int16_t)(rxSlot & CYCLE_SLOT_MASK) * CYCLE_SUB_SLOT_CNT;
-    const int16_t last = lower + CYCLE_SUB_SLOT_CNT - 1;
-    if ((cycle->subSlot >= lower) && (cycle->subSlot <= last)) {
+    const int16_t upper = lower + CYCLE_SUB_SLOT_CNT - 1;
+    if ((cycle->subSlot >= lower) && (cycle->subSlot <= upper)) {
         return 0; // inside the window
     }
-    const int16_t above = ((cycle->subSlot - last) + CYCLE_MODULO) % CYCLE_MODULO;
+    const int16_t above = ((cycle->subSlot - upper) + CYCLE_MODULO) % CYCLE_MODULO;
     const int16_t below = ((lower - cycle->subSlot) + CYCLE_MODULO) % CYCLE_MODULO;
     return ((above < below) ? above : (int16_t)-below);
 }
