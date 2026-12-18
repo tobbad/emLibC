@@ -57,7 +57,7 @@
    wendet sie auf isio.state an.  Im Line-Mode (serial_set_line_mode(true))
    ist dieses Timeout aus, dort zählt nur CR oder LF (ENTER). */
 #ifndef SERIAL_RX_TIMEOUT_MS
-#define SERIAL_RX_TIMEOUT_MS 500
+#define SERIAL_RX_TIMEOUT_MS 100
 #endif
 
 typedef enum {
