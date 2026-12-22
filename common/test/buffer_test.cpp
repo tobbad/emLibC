@@ -75,7 +75,7 @@ TEST_F(BufferTest, NewBufferTest) {
         EXPECT_EQ(buf->mem[i], 0);
     }
     EXPECT_EQ(buffer_used(buf), 0);
-    EXPECT_EQ(buf->state, BUFFER_READY);
+    EXPECT_EQ(buf->state, BUFFER_FREE);
     EXPECT_EQ(buffer_used(buf), 0);
     EXPECT_EQ(buf->size, rBufCharCnt);
 }
@@ -98,14 +98,14 @@ TEST_F(BufferTest, SetDataToBufferAndReadItBack) {
     }
     EXPECT_EQ(res, EM_OK);
     EXPECT_EQ(buffer_used(buf), wsize);
-    EXPECT_EQ(buf->state, BUFFER_USED);
+    EXPECT_EQ(buf->state, BUFFER_DIRTY);
     EXPECT_EQ(buf->size, size);
     memset(wbuffer, 0, rBufCharCnt);
     buffer_print(buf, (char *)"buf");
     res = buffer_get(buf, (uint8_t *)wbuffer, &rsize);
     EXPECT_EQ(res, EM_OK);
     EXPECT_EQ(rsize, wsize);
-    EXPECT_EQ(buf->state, BUFFER_READY);
+    EXPECT_EQ(buf->state, BUFFER_FREE);
     EXPECT_EQ(buffer_used(buf), 0);
     print_buffer(wbuffer, rBufCharCnt, (char *)"wbuffer");
     for (uint8_t i = 0; i < wsize; i++) {
@@ -156,7 +156,7 @@ TEST_F(BufferTest, ArraySetDataToBufferAndReadItBack) {
         memset(wbuffer, 0, BUFFER_SIZE);
         res = buffer_get(abuf[i], (uint8_t *)wbuffer, &rsize);
         // print_buffer(wbuffer, size, (char *)"wbuffer obtained from abuf");
-        EXPECT_EQ(abuf[i]->state, BUFFER_READY);
+        EXPECT_EQ(abuf[i]->state, BUFFER_FREE);
         EXPECT_EQ(res, EM_OK);
         EXPECT_EQ(rsize, rBufCharCnt);
         EXPECT_EQ(buffer_used(abuf[i]), 0);
@@ -170,13 +170,13 @@ TEST_F(BufferTest, SetRejectsNonPositiveSize) {
     EXPECT_EQ(buffer_set(buf, rbuffer, 0), EM_ERR);
     EXPECT_EQ(buffer_set(buf, rbuffer, -5), EM_ERR);
     EXPECT_EQ(buffer_used(buf), 0); // nichts passiert
-    EXPECT_EQ(buf->state, BUFFER_READY);
+    EXPECT_EQ(buf->state, BUFFER_FREE);
 }
 
 TEST_F(BufferTest, SetRejectsOversize) {
     EXPECT_EQ(buffer_set(buf, rbuffer, buf->size + 1), EM_ERR); // 49 > writable 48
     EXPECT_EQ(buffer_used(buf), 0);                             // Buffer unverändert
-    EXPECT_EQ(buf->state, BUFFER_READY);
+    EXPECT_EQ(buf->state, BUFFER_FREE);
 }
 
 TEST_F(BufferTest, GetRejectsNonPositiveSize) {
@@ -190,7 +190,7 @@ TEST_F(BufferTest, GetFromEmptyReturnsZeroSize) {
     int16_t rsize = 10;
     EXPECT_EQ(buffer_get(buf, wbuffer, &rsize), EM_OK); // leer → OK, aber …
     EXPECT_EQ(rsize, 0);                                // … 0 Bytes geliefert
-    EXPECT_EQ(buf->state, BUFFER_READY);
+    EXPECT_EQ(buf->state, BUFFER_FREE);
 }
 
 TEST_F(BufferTest, ResetWipesDataAndRewindsFirst) {
@@ -198,12 +198,12 @@ TEST_F(BufferTest, ResetWipesDataAndRewindsFirst) {
     buf->id = 7; // reset darf die id NICHT nullen (Pool-Zuordnung, siehe buffer_pool)
     EXPECT_EQ(buffer_set(buf, rbuffer, wsize), EM_OK);
     EXPECT_EQ(buffer_used(buf), wsize);
-    EXPECT_EQ(buf->state, BUFFER_USED);
+    EXPECT_EQ(buf->state, BUFFER_DIRTY);
 
     EXPECT_EQ(buffer_reset(buf), buf);
 
     EXPECT_EQ(buffer_used(buf), 0);
-    EXPECT_EQ(buf->state, BUFFER_READY);
+    EXPECT_EQ(buf->state, BUFFER_FREE);
     EXPECT_EQ(buf->first, 0); // zurück auf 0 (vs. clear: vorgeschoben)
     EXPECT_EQ(buf->id, 7);
     EXPECT_EQ(buf->pl, buf->mem);
@@ -219,12 +219,12 @@ TEST_F(BufferTest, ClearEmptiesButKeepsDataAndAdvancesFirst) {
     const int16_t wsize = 16;
     EXPECT_EQ(buffer_set(buf, wbuffer, wsize), EM_OK);
     EXPECT_EQ(buffer_used(buf), wsize);
-    EXPECT_EQ(buf->state, BUFFER_USED);
+    EXPECT_EQ(buf->state, BUFFER_DIRTY);
 
     EXPECT_EQ(buffer_clear(buf), EM_OK);
 
     EXPECT_EQ(buffer_used(buf), 0); // logisch leer
-    EXPECT_EQ(buf->state, BUFFER_READY);
+    EXPECT_EQ(buf->state, BUFFER_FREE);
     EXPECT_EQ(buffer_writeable(buf), buf->size); // wieder voll beschreibbar
     EXPECT_EQ(buf->first, wsize);                // first um altes used vorgeschoben (0+16)%48
 
@@ -250,7 +250,7 @@ TEST_F(BufferTest, ToLowerOnlyAffectsUppercaseLetters) {
 TEST_F(BufferTest, FreeReadyBufferReturnsOk) {
     buffer_t *b = buffer_new(rBufCharCnt, LINEAR);
     ASSERT_NE(b, nullptr);
-    EXPECT_EQ(b->state, BUFFER_READY);
+    EXPECT_EQ(b->state, BUFFER_FREE);
     EXPECT_EQ(buffer_free(b), EM_OK); // sauberer Buffer -> OK
 }
 
@@ -258,7 +258,7 @@ TEST_F(BufferTest, FreeUsedBufferReturnsErrorButStillFrees) {
     buffer_t *b = buffer_new(rBufCharCnt, LINEAR);
     ASSERT_NE(b, nullptr);
     EXPECT_EQ(buffer_set(b, rbuffer, 16), EM_OK);
-    ASSERT_EQ(b->state, BUFFER_USED);
+    ASSERT_EQ(b->state, BUFFER_DIRTY);
     EXPECT_EQ(buffer_free(b), EM_ERR); // USED -> Fehler ans Aufrufer …
     // … aber ASan bestätigt: mem + struct sind trotzdem weg, kein Leak
 }
@@ -309,7 +309,7 @@ TEST_F(RingBufferTest, GetPartialKeepsRemainder) {
     EXPECT_EQ(buffer_get(buf, rbuffer, &rsize), EM_OK);
     EXPECT_EQ(rsize, 8);
     EXPECT_EQ(buffer_used(buf), 8); // Rest bleibt
-    EXPECT_EQ(buf->state, BUFFER_USED);
+    EXPECT_EQ(buf->state, BUFFER_DIRTY);
     for (int16_t i = 0; i < 8; i++)
         EXPECT_EQ(rbuffer[i], wbuffer[i]);
 
@@ -336,7 +336,7 @@ TEST_F(RingBufferTest, NewBufferTest) {
         EXPECT_EQ(buf->mem[i], 0);
     }
     EXPECT_EQ(buffer_used(buf), 0);
-    EXPECT_EQ(buf->state, BUFFER_READY);
+    EXPECT_EQ(buf->state, BUFFER_FREE);
     EXPECT_EQ(buffer_used(buf), 0);
     EXPECT_EQ(buffer_writeable(buf), rBufCharCnt);
     EXPECT_EQ(buf->size, rBufCharCnt);
@@ -354,17 +354,17 @@ TEST_F(RingBufferTest, SetDataTwoToBufferAndReadItBack) {
     buffer_print(buf, (char *)"After set 1");
     EXPECT_EQ(res, EM_OK);
     EXPECT_EQ(buffer_used(buf), size >> 1);
-    EXPECT_EQ(buf->state, BUFFER_USED);
+    EXPECT_EQ(buf->state, BUFFER_DIRTY);
     res = buffer_set(buf, (uint8_t *)&wbuffer[size >> 1], size >> 1);
     buffer_print(buf, (char *)"After set 2");
     EXPECT_EQ(res, EM_OK);
     EXPECT_EQ(buffer_used(buf), rBufCharCnt);
-    EXPECT_EQ(buf->state, BUFFER_USED);
+    EXPECT_EQ(buf->state, BUFFER_DIRTY);
     memset(rbuffer, 0, rBufCharCnt);
     // print_buffer(wbuffer, rBufCharCnt, (char *)"wbuffer before retrive copy of rbuf");
     res = buffer_get(buf, (uint8_t *)&rbuffer, &rsize);
     EXPECT_EQ(res, EM_OK);
-    EXPECT_EQ(buf->state, BUFFER_READY);
+    EXPECT_EQ(buf->state, BUFFER_FREE);
     EXPECT_EQ(buffer_used(buf), 0);
     EXPECT_EQ(rsize, rBufCharCnt);
     EXPECT_EQ(buffer_used(buf), 0);
@@ -403,7 +403,7 @@ TEST_F(RingBufferTest, WrapAroundWriteAndReadItBack) {
     EXPECT_EQ(res, EM_OK);
     EXPECT_EQ(rsize, size);
     EXPECT_EQ(buffer_used(buf), 0);
-    EXPECT_EQ(buf->state, BUFFER_READY);
+    EXPECT_EQ(buf->state, BUFFER_FREE);
     for (uint8_t i = 0; i < rBufCharCnt; i++) {
         EXPECT_EQ(wbuffer[i], rbuffer[i]);
     }
@@ -482,7 +482,7 @@ TEST_F(RingBufferTest, FillToCapacityAtEveryOffset) {
         ASSERT_EQ(buffer_get(b, rbuffer, &n), EM_OK) << "off=" << off;
         EXPECT_EQ(n, (int16_t)rBufCharCnt) << "off=" << off;
         EXPECT_EQ(memcmp(rbuffer, wbuffer, rBufCharCnt), 0) << "off=" << off;
-        EXPECT_EQ(b->state, BUFFER_READY) << "off=" << off;
+        EXPECT_EQ(b->state, BUFFER_FREE) << "off=" << off;
         buffer_free(b);
     }
 }
@@ -537,7 +537,7 @@ TEST_F(RingBufferTest, GetTillEndEmptyRingReportsNothing) {
     buffer_t *tail = buffer_get_till_end(buf);
     ASSERT_NE(tail, nullptr);
     EXPECT_EQ(tail->used, 0);
-    EXPECT_EQ(tail->state, BUFFER_READY);
+    EXPECT_EQ(tail->state, BUFFER_FREE);
 }
 
 // The log-over-USB case: a 1024 byte ring carrying ~43 byte lines wraps roughly
@@ -609,10 +609,10 @@ TEST_F(BufferPoolTest, CreateBufferPool) {
     pool = NULL;
 }
 
-// Freigabe-Vertrag: der Benutzer setzt BUFFER_READY, buffer_pool_return() prüft.
+// Freigabe-Vertrag: der Benutzer setzt BUFFER_FREE, buffer_pool_return() prüft.
 namespace {
     void pool_release(buffer_pool_t *bp, buffer_t *b) {
-        b->state = BUFFER_READY;
+        b->state = BUFFER_FREE;
         ASSERT_EQ(buffer_pool_return(bp, b), EM_OK);
     }
 }  // namespace
@@ -622,9 +622,9 @@ TEST_F(BufferPoolTest, ReturnRejectsUsedBuffer) {
     ASSERT_NE(pool, nullptr);
     buffer_t *b = buffer_pool_get(pool);
     ASSERT_NE(b, nullptr);
-    EXPECT_EQ(buffer_pool_return(pool, b), EM_ERR); // noch BUFFER_USED
-    b->state = BUFFER_READY;
-    EXPECT_EQ(buffer_pool_return(pool, b), EM_OK); // is now BUFFER_READY
+    EXPECT_EQ(buffer_pool_return(pool, b), EM_ERR); // noch BUFFER_DIRTY
+    b->state = BUFFER_FREE;
+    EXPECT_EQ(buffer_pool_return(pool, b), EM_OK); // is now BUFFER_FREE
     pool_release(pool, b);
 }
 
@@ -634,7 +634,7 @@ TEST_F(BufferPoolTest, ReturnRejectsForeignBuffer) {
     ASSERT_NE(pool, nullptr);
     ASSERT_NE(other, nullptr);
     buffer_t *b = buffer_pool_get(other);
-    b->state = BUFFER_READY;
+    b->state = BUFFER_FREE;
     EXPECT_EQ(buffer_pool_return(pool, b), EM_ERR);
     buffer_pool_free(other);
 }

@@ -8,14 +8,14 @@ distinguished (\verb|b_type_e|, Listing \ref{buffer_enums}):
 \item[\texttt{RING}] A ring buffer; write and read positions wrap cyclically
   past the end of the memory (\emph{wrap-around}).
 \end{description}
-The usage state is expressed via \verb|state_e|: \verb|BUFFER_READY|
-(free/empty) or \verb|BUFFER_USED| (contains data, i.e.\ in use).
+The usage state is expressed via \verb|state_e|: \verb|BUFFER_FREE|
+(free/empty) or \verb|BUFFER_DIRTY| (contains data, i.e.\ in use).
 
 \begin{listing}
 \begin{minted}{C}
 typedef enum {
-    BUFFER_READY, // buffer free/empty
-    BUFFER_USED,  // contains data (in use)
+    BUFFER_FREE,  // buffer free/empty
+    BUFFER_DIRTY, // contains data (in use)
     BUFFER_CNT
 } state_e;
 
@@ -63,7 +63,7 @@ typedef struct buffer_s {
   Returns: \verb|buffer_t *| (\verb|NULL| on failure).
 \item[\texttt{buffer\_free(buffer)}] Frees memory and structure. Returns:
   \verb|em_msg| (\verb|EM_ERR| if the buffer is still marked
-  \verb|BUFFER_USED|).
+  \verb|BUFFER_DIRTY|).
 \end{description}
 \par}
 
@@ -73,13 +73,13 @@ typedef struct buffer_s {
 \item[\texttt{buffer\_set(buffer, data, size)}] Writes \verb|size| bytes into
   the buffer (\verb|LINEAR|: from index $0$; \verb|RING|: from the write
   position with wrap-around). Fails if \verb|size| exceeds the free space;
-  sets \verb|state = BUFFER_USED| and updates the label. Returns: \verb|em_msg|
+  sets \verb|state = BUFFER_DIRTY| and updates the label. Returns: \verb|em_msg|
   (\verb|EM_OK| on success, \verb|EM_ERR| on an invalid buffer or insufficient
   space).
 \item[\texttt{buffer\_get(buffer, data, size)}] Reads up to \verb|*size| bytes
   (limited to the amount in use), unrolls the wrap for \verb|RING| and writes
   the actual length back to \verb|*size|. If the buffer is empty afterwards,
-  \verb|state = BUFFER_READY|. Returns: \verb|em_msg| (\verb|EM_OK| on success,
+  \verb|state = BUFFER_FREE|. Returns: \verb|em_msg| (\verb|EM_OK| on success,
   \verb|EM_ERR| on an invalid buffer or \verb|*size <= 0|).
 \item[\texttt{buffer\_transfer(from, to)}] Transfers the content of \verb|from|
   to \verb|to| and supports all \verb|LINEAR|/\verb|RING| combinations. The
@@ -97,7 +97,7 @@ typedef struct buffer_s {
   (zeroes the memory). Returns: \verb|em_msg| (\verb|EM_ERR| on an invalid
   buffer, otherwise \verb|EM_OK|).
 \item[\texttt{buffer\_clear(buffer)}] Marks the content as consumed
-  (\verb|first += used|, \verb|used = 0|, \verb|state = BUFFER_READY|) without
+  (\verb|first += used|, \verb|used = 0|, \verb|state = BUFFER_FREE|) without
   zeroing the memory. Returns: \verb|em_msg| (\verb|EM_ERR| on an invalid
   buffer, otherwise \verb|EM_OK|).
 \item[\texttt{buffer\_tolower(buffer)}] Converts all uppercase letters
@@ -107,8 +107,8 @@ typedef struct buffer_s {
   (\verb|size - used|). Returns: \verb|int16_t|.
 \item[\texttt{buffer\_used(buffer)}] Returns the number of bytes in use.
   Returns: \verb|int16_t|.
-\item[\texttt{buffer\_is\_used(buffer)}] Returns \verb|true| if the state is
-  \verb|BUFFER_USED|. Returns: \verb|bool|.
+\item[\texttt{buffer\_is\_dirty(buffer)}] Returns \verb|true| if the state is
+  \verb|BUFFER_DIRTY|. Returns: \verb|bool|.
 \item[\texttt{buffer\_get\_till\_end(buffer)}] Returns a temporary (static)
   \verb|buffer_t| describing the region from \verb|first| to the end of the
   memory -- useful for \verb|RING| access without wrap. Returns:

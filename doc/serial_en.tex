@@ -76,7 +76,7 @@ one, thus form \emph{one} input.
 An input is complete when
 \begin{itemize}
 \item a CR or LF (ENTER) was received -- the buffer then becomes
-  \verb|BUFFER_READY| and reception pauses until the input has been fetched;
+  \verb|BUFFER_FREE| and reception pauses until the input has been fetched;
 \item outside line mode, the buffer has not changed for
   \verb|SERIAL_RX_TIMEOUT_MS| (default 500\,ms);
 \item the buffer is full (one byte is kept free for the terminating
@@ -129,7 +129,7 @@ order.
   \verb|HAL_UART_Transmit_DMA()|. If the start fails, \verb|b| is dropped
   (\verb|ser_overflow|) and the next used buffer is tried.
 \item[\texttt{serial\_release\_tx()}] Releases \verb|cbuffer|: resets the
-  fields, sets \verb|state = BUFFER_READY| last, then calls
+  fields, sets \verb|state = BUFFER_FREE| last, then calls
   \verb|buffer_pool_return()| as a check (release contract, Listing
   \ref{buffer_pool_lifecycle}).
 \item[\texttt{HAL\_UART\_TxCpltCallback()}] Releases the sent buffer and

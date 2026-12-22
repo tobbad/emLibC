@@ -79,7 +79,7 @@ Bytes neu. Von Hand getippte Zeichen, die einzeln ankommen, ergeben so
 Eine Eingabe ist vollständig, wenn
 \begin{itemize}
 \item ein CR oder LF (ENTER) empfangen wurde -- der Puffer wird dann
-  \verb|BUFFER_READY| und der Empfang ruht, bis die Eingabe abgeholt ist;
+  \verb|BUFFER_FREE| und der Empfang ruht, bis die Eingabe abgeholt ist;
 \item ausserhalb des Zeilenmodus sich der Puffer
   \verb|SERIAL_RX_TIMEOUT_MS| (Vorgabe 500\,ms) lang nicht geändert hat;
 \item der Puffer voll ist (ein Byte bleibt für das abschliessende
@@ -133,7 +133,7 @@ ist zugleich die Sendereihenfolge.
   \verb|HAL_UART_Transmit_DMA()|. Schlägt der Start fehl, wird \verb|b|
   verworfen (\verb|ser_overflow|) und der nächste belegte Puffer versucht.
 \item[\texttt{serial\_release\_tx()}] Gibt \verb|cbuffer| frei: Felder
-  zurücksetzen, zuletzt \verb|state = BUFFER_READY|, dann
+  zurücksetzen, zuletzt \verb|state = BUFFER_FREE|, dann
   \verb|buffer_pool_return()| als Prüfung (Freigabe-Vertrag, Listing
   \ref{buffer_pool_lifecycle}).
 \item[\texttt{HAL\_UART\_TxCpltCallback()}] Gibt den gesendeten Puffer frei und

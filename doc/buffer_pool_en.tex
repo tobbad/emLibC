@@ -32,7 +32,7 @@ currently reserved for extensions.
 
 \subsubsection*{Release contract}
 The user of a buffer releases it by setting its \verb|state| to
-\verb|BUFFER_READY| -- from that moment on \verb|buffer_pool_get()| may hand
+\verb|BUFFER_FREE| -- from that moment on \verb|buffer_pool_get()| may hand
 it out again. \verb|buffer_pool_return()| does not release anything itself;
 it only checks that the buffer is valid, no longer in use and really belongs
 to this pool. Releasing is thus a single write access and is allowed from an
@@ -40,9 +40,9 @@ interrupt as well.
 
 \begin{listing}
 \begin{minted}{C}
-buffer_t *b = buffer_pool_get(pool);   // b->state == BUFFER_USED
+buffer_t *b = buffer_pool_get(pool);   // b->state == BUFFER_DIRTY
 /* ... fill and consume b ... */
-b->state = BUFFER_READY;               // user releases
+b->state = BUFFER_FREE;                // user releases
 buffer_pool_return(pool, b);           // pool checks
 \end{minted}
 \caption{Life cycle of a pool buffer}
@@ -75,7 +75,7 @@ typedef struct buffer_pool_s {
 \item[\texttt{buffer\_pool\_free(pool)}] Frees all buffers and the pool itself.
   Returns: \verb|void|.
 \item[\texttt{buffer\_pool\_get(bp)}] Returns a free buffer, resets it with
-  \verb|buffer_reset()| and marks it \verb|BUFFER_USED|. For \verb|LINEAR|
+  \verb|buffer_reset()| and marks it \verb|BUFFER_DIRTY|. For \verb|LINEAR|
   it is the first free one, for \verb|RING| the buffer at position
   \verb|next| (which is then advanced). Returns: \verb|buffer_t *|
   (\verb|NULL| if no buffer is free or, for \verb|RING|, the next one is
@@ -89,7 +89,7 @@ typedef struct buffer_pool_s {
   The index range, that the buffer is no longer in use and the membership of
   the pool (pointer comparison) are checked. The function does not modify the
   buffer; the user releases it (see release contract). A buffer still marked
-  \verb|BUFFER_USED| is rejected. Returns: \verb|em_msg| (\verb|EM_OK| for a
+  \verb|BUFFER_DIRTY| is rejected. Returns: \verb|em_msg| (\verb|EM_OK| for a
   valid, free buffer, \verb|EM_ERR| for an invalid, foreign or still-used
   buffer).
 \item[\texttt{buffer\_pool\_print(bp, title)}] Prints the pool's buffers for

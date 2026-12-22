@@ -11,7 +11,7 @@ Kurz gesagt:
 * Die UART-DMA schreibt **direkt in `isio.buffer[SIO_RX]->mem`**, auch die
   Zeilenenden. `rx_buf`, `rx_line` und `serial_rx_collect_line()` gibt es
   nicht mehr.
-* Mit **CR oder LF** (ENTER) wird der Puffer `BUFFER_READY`, die Eingabe ist
+* Mit **CR oder LF** (ENTER) wird der Puffer `BUFFER_FREE`, die Eingabe ist
   vollständig.
 * Ohne Zeilenende gilt die Eingabe als vollständig, wenn sich der Puffer
   **`SERIAL_RX_TIMEOUT_MS`** lang nicht geändert hat (nicht im Zeilenmodus).
@@ -34,12 +34,12 @@ betroffen und läuft wie bisher, siehe Abschnitt 8.
                      ▼
         HAL_UARTEx_RxEventCallback(huart, size)            ← Interrupt
             used += size, rx_tick = jetzt
-            CR/LF dabei?  ja → BUFFER_READY, Empfang bleibt aus
-                          nein → BUFFER_USED, Empfang hinter mem[used] neu starten
+            CR/LF dabei?  ja → BUFFER_FREE, Empfang bleibt aus
+                          nein → BUFFER_DIRTY, Empfang hinter mem[used] neu starten
                      │
                      ▼  Hauptprogramm, gepollt
         serial_rx_line()                                    ← serial_scan()
-            vollständig?  (BUFFER_READY  oder  Timeout)       serial_waitForNumber()
+            vollständig?  (BUFFER_FREE  oder  Timeout)       serial_waitForNumber()
             CR entfernen, bei LF abschneiden, klein schreiben
                      │
                      ▼
@@ -59,13 +59,13 @@ eine Eingabe `"13"`.
 | Feld | Bedeutung |
 |---|---|
 | `isio.buffer[SIO_RX]->used` | Anzahl empfangener Bytes; die DMA schreibt ab `mem[used]` |
-| `isio.buffer[SIO_RX]->state` | `BUFFER_USED`: Eingabe wird noch gesammelt. `BUFFER_READY` **und** `used > 0`: Eingabe vollständig. `BUFFER_READY` mit `used == 0`: leer |
+| `isio.buffer[SIO_RX]->state` | `BUFFER_DIRTY`: Eingabe wird noch gesammelt. `BUFFER_FREE` **und** `used > 0`: Eingabe vollständig. `BUFFER_FREE` mit `used == 0`: leer |
 | `isio.rx_tick` | `HAL_GetTick()` der letzten Änderung des Puffers (im Callback gesetzt) |
 | `isio.ready[SIO_RX]` | Die Eingabe wurde ausgeliefert. Der Aufrufer gibt sie frei (`keyboard_reset()` bzw. `buffer_reset(&rxb)`); hat er das nicht getan, verwirft sie der nächste Aufruf von `serial_rx_line()` |
 | `line_mode` (modul-lokal) | Zeilenmodus an: Timeout aus, nur ENTER schliesst ab |
 
-`BUFFER_READY` hat in `buffer.h` auch die Bedeutung „leer“ (`buffer_reset()`
-setzt es). „Vollständige Eingabe“ ist darum immer `BUFFER_READY && used > 0`.
+`BUFFER_FREE` hat in `buffer.h` auch die Bedeutung „leer“ (`buffer_reset()`
+setzt es). „Vollständige Eingabe“ ist darum immer `BUFFER_FREE && used > 0`.
 
 Der Puffer kommt aus `sio_t.buffer[SIO_RX]` (in der Firmware `rxb`,
 `RX_BUFFER_SIZE` = `sizeof(AppliFrame_t)` = 48 Byte). Ein Byte bleibt immer
@@ -109,7 +109,7 @@ Wird aus dem Hauptprogramm von `serial_scan()` und
    (→ `serial_reset()`), in der Hauptschleife mit `buffer_reset(&rxb)`. Der
    Empfang kann dann schon wieder laufen und wird hier **nicht** angehalten,
    sonst gingen gerade getippte Zeichen verloren. Liegt die ausgelieferte
-   Eingabe noch im Puffer (`BUFFER_READY`, `used > 0`, Empfang ruht), wird
+   Eingabe noch im Puffer (`BUFFER_FREE`, `used > 0`, Empfang ruht), wird
    sie hier mit `buffer_reset()` verworfen, z. B. eine ungültige Eingabe an
    einer Boot-Abfrage, die sonst jede neue Eingabe blockieren würde. In
    beiden Fällen wird `isio.ready[SIO_RX]` gelöscht.
@@ -150,7 +150,7 @@ HAL_UARTEx_ReceiveToIdle_DMA(uart, &mem[used], free);
 
 * Startet nicht, solange eine vollständige Eingabe wartet oder der Empfang
   schon läuft (`RxState != HAL_UART_STATE_READY`).
-* Ist kein Platz mehr frei, wird der Puffer `BUFFER_READY` (Fall 3 oben).
+* Ist kein Platz mehr frei, wird der Puffer `BUFFER_FREE` (Fall 3 oben).
 * Löscht vorher die Fehler-Flags (ORE, FE, NE, PE). Bei leerem Puffer wird
   ausserdem ein noch im Empfangsregister liegendes Byte verworfen
   (`UART_RXDATA_FLUSH_REQUEST`), typischerweise das LF eines CR LF, das

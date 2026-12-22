@@ -10,14 +10,14 @@ Belegung mitführt. Es werden zwei Ausprägungen unterschieden
   über das Speicherende hinaus zyklisch um (\emph{wrap-around}).
 \end{description}
 Der Belegungszustand wird über \verb|state_e| ausgedrückt:
-\verb|BUFFER_READY| (frei/leer) bzw. \verb|BUFFER_USED| (enthält Daten,
+\verb|BUFFER_FREE| (frei/leer) bzw. \verb|BUFFER_DIRTY| (enthält Daten,
 also belegt).
 
 \begin{listing}
 \begin{minted}{C}
 typedef enum {
-    BUFFER_READY, // Buffer frei/leer
-    BUFFER_USED,  // enthaelt Daten (belegt)
+    BUFFER_FREE,  // Buffer frei/leer
+    BUFFER_DIRTY, // enthaelt Daten (belegt)
     BUFFER_CNT
 } state_e;
 
@@ -66,7 +66,7 @@ typedef struct buffer_s {
   bestehende Struktur: Größe und Typ bleiben erhalten, der Speicher wird neu
   angelegt. Rückgabe: \verb|buffer_t *| (\verb|NULL| bei Fehler).
 \item[\texttt{buffer\_free(buffer)}] Gibt Speicher und Struktur frei. Rückgabe:
-  \verb|em_msg| (\verb|EM_ERR|, wenn der Puffer noch als \verb|BUFFER_USED|
+  \verb|em_msg| (\verb|EM_ERR|, wenn der Puffer noch als \verb|BUFFER_DIRTY|
   markiert ist).
 \end{description}
 \par}
@@ -77,13 +77,13 @@ typedef struct buffer_s {
 \item[\texttt{buffer\_set(buffer, data, size)}] Schreibt \verb|size| Bytes in
   den Puffer (\verb|LINEAR|: ab Index $0$; \verb|RING|: ab der Schreibposition
   mit Umlauf). Schlägt fehl, wenn \verb|size| den freien Platz übersteigt;
-  setzt \verb|state = BUFFER_USED| und aktualisiert das Label. Rückgabe:
+  setzt \verb|state = BUFFER_DIRTY| und aktualisiert das Label. Rückgabe:
   \verb|em_msg| (\verb|EM_OK| bei Erfolg, \verb|EM_ERR| bei ungültigem Puffer
   oder zu wenig Platz).
 \item[\texttt{buffer\_get(buffer, data, size)}] Liest bis zu \verb|*size| Bytes
   (begrenzt auf die belegte Menge), entrollt beim \verb|RING| den Umlauf und
   schreibt die tatsächliche Länge nach \verb|*size| zurück. Ist der Puffer
-  danach leer, wird \verb|state = BUFFER_READY|. Rückgabe: \verb|em_msg|
+  danach leer, wird \verb|state = BUFFER_FREE|. Rückgabe: \verb|em_msg|
   (\verb|EM_OK| bei Erfolg, \verb|EM_ERR| bei ungültigem Puffer oder
   \verb|*size <= 0|).
 \item[\texttt{buffer\_transfer(from, to)}] Überträgt den Inhalt von \verb|from|
@@ -102,7 +102,7 @@ typedef struct buffer_s {
   zurück (nullt den Speicher). Rückgabe: \verb|em_msg| (\verb|EM_ERR| bei
   ungültigem Puffer, sonst \verb|EM_OK|).
 \item[\texttt{buffer\_clear(buffer)}] Markiert den Inhalt als verbraucht
-  (\verb|first += used|, \verb|used = 0|, \verb|state = BUFFER_READY|), ohne
+  (\verb|first += used|, \verb|used = 0|, \verb|state = BUFFER_FREE|), ohne
   den Speicher zu nullen. Rückgabe: \verb|em_msg| (\verb|EM_ERR| bei
   ungültigem Puffer, sonst \verb|EM_OK|).
 \item[\texttt{buffer\_tolower(buffer)}] Wandelt im belegten Bereich alle
@@ -112,8 +112,8 @@ typedef struct buffer_s {
   (\verb|size - used|). Rückgabe: \verb|int16_t|.
 \item[\texttt{buffer\_used(buffer)}] Liefert die Anzahl belegter Bytes.
   Rückgabe: \verb|int16_t|.
-\item[\texttt{buffer\_is\_used(buffer)}] Liefert \verb|true|, wenn der Zustand
-  \verb|BUFFER_USED| ist. Rückgabe: \verb|bool|.
+\item[\texttt{buffer\_is\_dirty(buffer)}] Liefert \verb|true|, wenn der Zustand
+  \verb|BUFFER_DIRTY| ist. Rückgabe: \verb|bool|.
 \item[\texttt{buffer\_get\_till\_end(buffer)}] Liefert einen temporären
   (statischen) \verb|buffer_t|, der den Bereich ab \verb|first| bis zum
   Speicherende beschreibt -- nützlich für \verb|RING|-Zugriffe ohne Umlauf.

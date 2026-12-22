@@ -54,7 +54,6 @@ em_msg state_check(const state_t *state) {
     EM_RETURN_IF_NULL(state, res);
     if (state->first > MAX_STATE_CNT) return res;
     if (state->cnt > MAX_STATE_CNT) return res;
-    if (state->first > state->cnt)  return res;
     if (state->first + state->cnt > MAX_STATE_CNT) return res;
     // clang-format on
     res = EM_OK;
@@ -265,7 +264,7 @@ em_msg state_set_u32(state_t *state, uint32_t u32) {
     uint32_t mask;
     state_init(state);
     for (uint8_t i = 0; i < MAX_STATE_CNT; i++) {
-        if ((i > state->first) && (i <= state->first + state->cnt)) {
+        if ((i >= state->first) && (i < state->first + state->cnt)) {
             uint8_t shift = 2 * i;
             mask = (0x3 << shift);
             uint32_t x = (u32 & mask);
@@ -359,6 +358,8 @@ em_msg state_diff(const state_t *ref, const state_t *state, state_t *diff) {
         if (ref->state[ri] != state->state[si]) {
             diff->dirty = true;
             diff->state[ri] = state_key_diff(ref->state[ri], state->state[si]);
+        } else {
+            diff->state[ri] = OFF; /* alten Inhalt von diff nicht stehen lassen */
         }
     }
     return diff->dirty;
@@ -371,10 +372,10 @@ em_msg state_diff(const state_t *ref, const state_t *state, state_t *diff) {
  */
 bool state_merge(state_t *from, state_t *to) {
     // clang-format off
-    em_msg res = EM_ERR;
-    if (state_check(from)==EM_ERR) return res;
-    if (state_check(to)==EM_ERR) return res;
-    if (from->cnt != to->cnt) return res; /* paralleler Zugriff */
+    /* bool: EM_ERR (-1) wäre hier true */
+    if (state_check(from)==EM_ERR) return false;
+    if (state_check(to)==EM_ERR) return false;
+    if (from->cnt != to->cnt) return false; /* paralleler Zugriff */
     // clang-format on
     to->id = from->id;
     for (uint8_t ri = from->first, oi = to->first; ri < from->first + from->cnt; ri++, oi++) {
@@ -425,8 +426,7 @@ em_msg state_print(const state_t *state, const char *title, bool doLong, cycle_t
 
 bool state_get_dirty(state_t *state) {
     // clang-format off
-    em_msg res = EM_ERR;
-    if (state_check(state)==EM_ERR)  return res;
+    if (state_check(state)==EM_ERR) return false; /* bool: EM_ERR (-1) wäre true */
     // clang-format on
     return state->dirty;
 }

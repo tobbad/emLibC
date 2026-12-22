@@ -23,7 +23,7 @@ TEST(HardenBuffer, NullAccessors) {
     EXPECT_EQ(buffer_check(nullptr, true), EM_ERR); // reduced==true darf NICHT derefen
     EXPECT_EQ(buffer_used(nullptr), 0);
     EXPECT_EQ(buffer_writeable(nullptr), 0);
-    EXPECT_FALSE(buffer_is_used(nullptr));
+    EXPECT_FALSE(buffer_is_dirty(nullptr));
     buffer_print(nullptr, nullptr); // darf nicht crashen
     EXPECT_EQ(buffer_new(0, LINEAR), nullptr);
 }
@@ -89,7 +89,7 @@ TEST(HardenBufferPool, NullAndLifecycle) {
 
     buffer_t *b = buffer_pool_get(bp);
     ASSERT_NE(b, nullptr);
-    b->state = BUFFER_READY; // damit return nicht "used" ablehnt
+    b->state = BUFFER_FREE; // damit return nicht "used" ablehnt
     EXPECT_EQ(buffer_pool_return(bp, b), EM_OK);
 
     buffer_pool_free(bp);

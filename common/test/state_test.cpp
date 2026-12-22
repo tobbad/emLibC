@@ -406,3 +406,35 @@ TEST_F(StateRegisterTest, ResetClearsHistory) {
     state_history_reset();
     EXPECT_EQ(state_register(&s), EM_ERR);
 }
+
+// ---------------------------------------------------------------------------
+// Regressionen
+// ---------------------------------------------------------------------------
+TEST_F(StateTest, SetU32IncludesKey0) {
+    EXPECT_EQ(state_set_u32(&state, 0x80000001u), EM_OK);
+    EXPECT_EQ(state_get_key_by_idx(&state, 0), BLINKING);
+    EXPECT_EQ(state_get_u32(&state), 0x80000001u);
+}
+
+TEST_F(StateTest, BoolFunctionsReturnFalseOnError) {
+    EXPECT_FALSE(state_get_dirty(nullptr));
+    EXPECT_FALSE(state_merge(nullptr, &state));
+    EXPECT_FALSE(state_merge(&state, nullptr));
+}
+
+TEST_F(StateTest, DiffClearsOldContent) {
+    state_t other, diff;
+    state_init(&other);
+    state_init(&diff);
+    state_set_key_by_idx(&diff, 3, ON);
+    EXPECT_EQ(state_diff(&state, &other, &diff), EM_OK);
+    EXPECT_EQ(state_get_u32(&diff), 0u);
+}
+
+TEST_F(StateTest, CheckAcceptsFirstGreaterThanCnt) {
+    state.first = 8;
+    state.cnt = 4;
+    EXPECT_EQ(state_check(&state), EM_OK);
+    state.first = 13;
+    EXPECT_EQ(state_check(&state), EM_ERR);
+}
