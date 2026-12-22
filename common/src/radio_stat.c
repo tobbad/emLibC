@@ -192,8 +192,8 @@ em_msg radio_stat_print(radio_stat_t *stat) {
         printf("  %2d %7ld %7ld %7ld %7ld %7ld    %3s    %3ld" NL, idx, stat->send[idx], stat->recv[idx], stat->recvd[idx],
                stat->txack[idx], stat->rxack[idx], stat->dtxack[idx], stat->crc_err == 0 ? "Yes" : "No ", stat->rssi[idx]);
     }
-    printf("tx_timeout = %lu" NL, stat->txTimeout);
-    printf("rx_timeout = %lu" NL, stat->rxTimeout);
+    printf("tx_timeout   = %lu" NL, stat->txTimeout);
+    printf("rx_timeout   = %lu" NL, stat->rxTimeout);
     printf("Active slots = %d" NL, stat->activeSlots);
     return EM_OK;
 }
