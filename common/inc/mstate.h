@@ -1,7 +1,7 @@
 /*
  * mstate.h
  *
- *  Kompakte Variante von state.h (8 statt 36 Byte): alle Tastenzustände liegen
+ *  Kompakte Variante von state.h (7 statt 36 Byte): alle Tastenzustände liegen
  *  als 2-Bit-Felder in einem uint32_t. Labels gibt es nicht, das Label einer
  *  Taste ist immer ihr Index als Hex-Ziffer ('0'..'F').
  */
@@ -20,8 +20,11 @@ extern "C" {
 /*
  * Die Bitfelder werden ab dem LSB belegt (GCC/Clang auf ARM und x86, little
  * endian): k0 = Bit 0..1 von state, dirty = Bit 15 des id-Worts.
+ *
+ * packed: keine Füllbytes, die Struktur darf an jeder Adresse liegen. Darum nie
+ * einen uint32_t* auf state bilden, immer über mstate_t zugreifen.
  */
-typedef struct mstate_s {
+typedef struct __attribute__((packed)) mstate_s {
     union {
         uint32_t state; // alle 16 Tasten, Taste n in Bit 2n..2n+1
         struct {        // je Taste ein key_state_e: 0=OFF, 1=BLINKING, 2=ON
@@ -46,9 +49,8 @@ typedef struct mstate_s {
     uint16_t id : 15;   // Zähler, läuft bei 0x7FFF auf 0 über
     uint16_t dirty : 1; // MSB
     uint8_t first : 4;  // range: tiefste gültige Taste (0..15)
-    uint8_t last : 4;  // range: höchste gültige Taste (0..15), inklusive
-    uint8_t reserved;   // sonst Padding; explizit 0, damit die CRC eindeutig ist
-} mstate_t;             // 8 Byte
+    uint8_t last : 4;   // range: höchste gültige Taste (0..15), inklusive
+} mstate_t;             // 7 Byte
 
 int8_t mstate_ch2idx(const mstate_t *state, char ch);
 em_msg mstate_init(mstate_t *state);

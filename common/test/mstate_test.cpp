@@ -17,7 +17,7 @@ class MStateTest : public ::testing::Test {
 
 // --- Speicherlayout --------------------------------------------------------
 TEST_F(MStateTest, Layout) {
-    EXPECT_EQ(sizeof(mstate_t), 8u);
+    EXPECT_EQ(sizeof(mstate_t), 7u);
     s.state = 0;
     s.k0 = ON;
     s.kf = BLINKING;

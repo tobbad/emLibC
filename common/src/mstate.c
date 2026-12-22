@@ -8,7 +8,7 @@
 #include "common.h"
 #include "options.h"
 
-_Static_assert(sizeof(mstate_t) == 8, "mstate_t muss 8 Byte gross sein");
+_Static_assert(sizeof(mstate_t) == 7, "mstate_t muss 7 Byte gross sein");
 _Static_assert(MAX_STATE_CNT == 16, "mstate_t hat genau 16 Tasten");
 
 static crc_history_t history; // eigene History, unabhängig von state.c
