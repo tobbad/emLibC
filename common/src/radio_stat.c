@@ -20,7 +20,7 @@ typedef struct radio_stat_s {
     int32_t   recve[CYCLE_SLOT_CNT];
     int32_t   txack[CYCLE_SLOT_CNT];
     int32_t   rxack[CYCLE_SLOT_CNT];
-    int32_t   dtxack[CYCLE_SLOT_CNT]; // drpopped send ack
+    int32_t   dtxack[CYCLE_SLOT_CNT]; // drpopped tx ack
     int32_t   master;
     uint32_t  txTimeout;
     uint32_t  rxTimeout;
