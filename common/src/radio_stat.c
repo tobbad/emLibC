@@ -118,6 +118,15 @@ em_msg radio_stat_inc_txack(radio_stat_t *stat, uint8_t idx) {
     return EM_OK;
 };
 
+em_msg radio_stat_dec_txack(radio_stat_t *stat, uint8_t idx) {
+    // clang-format off
+    if (!stat) return EM_ERR;
+    if (idx>=CYCLE_SLOT_CNT) return EM_ERR;
+    // clang-format on
+    stat->txack[idx] = MIN(UINT32_MAX, stat->txack[idx] + 1);
+    return EM_OK;
+};
+
 uint32_t radio_stat_get_rxack(radio_stat_t *stat, uint8_t idx) {
     // clang-format off
     if (!stat) return EM_ERR;
