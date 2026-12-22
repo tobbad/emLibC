@@ -28,7 +28,6 @@ em_msg   radio_stat_inc_rack(radio_stat_t *stat, uint8_t idx);
 uint32_t radio_stat_get_rack(radio_stat_t *stat, uint8_t idx);
 em_msg   radio_stat_inc_txack(radio_stat_t *stat, uint8_t idx);
 em_msg   radio_stat_dec_txack(radio_stat_t *stat, uint8_t idx);
-uint32_t radio_stat_get_txack(radio_stat_t *stat, uint8_t idx);
 em_msg   radio_stat_inc_rxack(radio_stat_t *stat, uint8_t idx);
 uint32_t radio_stat_get_rxack(radio_stat_t *stat, uint8_t idx);
 em_msg   radio_stat_inc_dtxack(radio_stat_t *stat, uint8_t idx);

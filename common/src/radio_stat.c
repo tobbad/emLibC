@@ -101,14 +101,6 @@ uint32_t radio_stat_get_recd(radio_stat_t *stat, uint8_t idx) {
     return stat->recvd[idx];
 }
 
-uint32_t radio_stat_get_txack(radio_stat_t *stat, uint8_t idx) {
-    // clang-format off
-    if (!stat) return EM_ERR;
-    if (idx>=CYCLE_SLOT_CNT) return EM_ERR;
-    // clang-format on
-    return stat->txack[idx];
-}
-
 em_msg radio_stat_inc_txack(radio_stat_t *stat, uint8_t idx) {
     // clang-format off
     if (!stat) return EM_ERR;
