@@ -24,8 +24,6 @@ extern char key2char[][4];
 #define STATE_MASK     0x03
 #define STATE_CRC_INVALID 0xFFFFu
 
-//
-#if REDUCED_PAYLOAD == 0
 typedef struct state_s {
     uint8_t first;
     uint8_t cnt;
