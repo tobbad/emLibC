@@ -22,7 +22,7 @@ typedef struct handle_s{
 nhandles_t my_handle;
 
 
-em_msg nhandle_check(time_handle_t hdl) {
+em_msg nhandle_check(nhandle_t hdl) {
      if ((hdl >= 0) && (hdl < NHANDLE_CNT)) {
         return EM_OK;
     }
@@ -45,7 +45,6 @@ nhandle_t nhandle_search(char *name){
     for (nhandle_t hdl = 0; hdl < NHANDLE_CNT; hdl++) {
             if (strcmp(name, my_handle.single[hdl].name)== 0){
                 return hdl;
-
         }
     }
     return NHANDEL_NA;
@@ -79,7 +78,7 @@ nhandle_t nhandle_new(char *name){
 };
 
 em_msg   nhandle_delete(nhandle_t nhdl){
-    em_msg EM_ERR;
+    em_msg res = EM_ERR;
     if (!my_handle.init) return res;
     if (nhandle_check(nhdl) == EM_ERR) return res;
     if (my_handle.used & (1U << nhdl)){

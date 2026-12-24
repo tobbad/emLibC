@@ -17,7 +17,7 @@ typedef int8_t  nhandle_t;
 
 em_msg    nhandle_init();
 nhandle_t nhandle_new(char *name);
-nhandle_t nhandle_delete(nhandle_t dev);
+em_msg    nhandle_delete(nhandle_t dev);
 
 
 #endif /* EMLIBC_COMMON_INC_NHANDLE_H_ */
