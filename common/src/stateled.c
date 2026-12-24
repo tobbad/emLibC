@@ -10,17 +10,25 @@
 #include "emLibC_options.h"
 #include "gpio_port.h"
 #include "state.h"
+#include "nhandle.h"
 #define INIT_LED_TIME 100
+
+
+typedef struct port_s{
+    bool         init;
+    nhandle_t    hdl;
+    gpio_port_t *port;
+    uint16_t     mask;
+    uint8_t      bli_cnt;
+    uint8_t      cnt;
+} port_t;
+
 typedef struct led_line_s {
-    bool state_init;
-    state_t lstate;
-    state_t *state;
-    uint8_t cycle_size;
-    bool init[2];
-    gpio_port_t *port[2];
-    uint16_t mask[2];
-    uint8_t bli_cnt[2];
-    uint8_t cnt[2];
+    bool       state_init;
+    state_t    lstate;
+    state_t   *state;
+    uint8_t    cycle_size;
+    port_t     port[STATELED_CNT];
 } led_line_t;
 
 static led_line_t my_stateled;
@@ -45,37 +53,36 @@ static  gpio_port_t def_port ={
 
 
 static bool stateled_port_valid(dev_handle_t dev) {
-    return (dev>STATELED_DEV_NA) && (dev<STATELED_CNT)&&(my_stateled.port[dev-1]&&my_stateled.port[dev-1]->cnt>0);
+    return (dev>STATELED_DEV_NA) && (dev<STATELED_CNT)&&(my_stateled.port[dev].port&&my_stateled.port[dev].port->cnt>0);
 }
 
 /* led_nr indiziert das feste Feld gpio_port_t.pin[] -- gegen cnt absichern. */
 static bool stateled_pin_valid(dev_handle_t dev, uint8_t led_nr) {
     bool res = stateled_port_valid(dev);
-    return res & (my_stateled.port[dev-1] != NULL) && (led_nr < my_stateled.port[dev-1]->cnt);
+    return res & (my_stateled.port[dev].port != NULL) && (led_nr < my_stateled.port[dev].port->cnt);
 }
 
 // clang-format on
 
 dev_handle_t stateled_init(state_t *state, gpio_port_t *port, uint16_t cycle_size, uint8_t bli_cnt) {
-    dev_handle_t dev = STATELED_DEV_NA;
     my_stateled.cycle_size = cycle_size;
     if (state != NULL) {
         my_stateled.state = state;
         my_stateled.lstate = *state;
     }
-    if (port != NULL) {
-        dev = STATELED_EXTERN ;
-        my_stateled.port[dev - 1] = port;
+    nhandle_t  dev = nhandle_new("Stateled");
+    if (!port){
+        my_stateled.port[dev].port = &def_port;
     } else {
-        dev = STATELED_INBUILD;
-        my_stateled.port[dev - 1] = &def_port;
+        my_stateled.port[dev].port = port;
     }
-    my_stateled.init[dev-1] = true;
-    my_stateled.bli_cnt[dev-1] = bli_cnt * my_stateled.port[dev-1]->cnt;
-    my_stateled.cnt[dev-1] = 0;
+
+    my_stateled.port[dev].init    = true;
+    my_stateled.port[dev].bli_cnt = bli_cnt * my_stateled.port[dev].port->cnt;
+    my_stateled.port[dev].cnt     = 0;
     // GpioPortInit() opens the mask to all pins, so narrow it afterwards:
     // stateled_set() may only drive the data pins 0..3.
-    GpioPortInit(my_stateled.port[dev-1]);
+    GpioPortInit(my_stateled.port[dev].port);
     stateled_walking(dev);
     return dev;
 }
@@ -83,15 +90,15 @@ dev_handle_t stateled_init(state_t *state, gpio_port_t *port, uint16_t cycle_siz
 void stateled_deinit(dev_handle_t dev) {
     if (!stateled_port_valid(dev))
         return;
-    my_stateled.port[dev-1] = NULL;
+    my_stateled.port[dev].port = NULL;
 }
 
 void stateled_walking(dev_handle_t dev){
     // clang-format off
-    if (!my_stateled.init[dev-1]) return;
+    if (!my_stateled.port[dev].init) return;
     if (!stateled_port_valid(dev)) return;
     // clang-format on
-    for (uint8_t i = 0; i < my_stateled.port[dev-1]->cnt; i++) {
+    for (uint8_t i = 0; i < my_stateled.port[dev].port->cnt; i++) {
         stateled_on(dev, i);
         HAL_Delay(INIT_LED_TIME);
         stateled_off(dev, i);
@@ -101,88 +108,88 @@ void stateled_walking(dev_handle_t dev){
 
 void stateled_toggle_polarity(dev_handle_t dev){
     // clang-format off
-    if (!my_stateled.init[dev-1]) return;
+    if (!my_stateled.port[dev].init) return;
     if (!stateled_port_valid(dev)) return ;
     // clang-format on
-    GpioPortTogglePolarity(my_stateled.port[dev-1]);
+    GpioPortTogglePolarity(my_stateled.port[dev].port);
 };
 
 em_msg stateled_set_mask(dev_handle_t dev, uint16_t mask) {
     // clang-format off
-    if (!my_stateled.init[dev-1]) return EM_ERR;
+    if (!my_stateled.port[dev].init) return EM_ERR;
     if (!stateled_port_valid(dev)) return EM_ERR;
     // clang-format on
-    return GpioPort_setMask(my_stateled.port[dev-1], mask);
+    return GpioPort_setMask(my_stateled.port[dev].port, mask);
 }
 
 em_msg stateled_set(dev_handle_t dev, uint16_t val) {
     // clang-format off
-    if (!my_stateled.init[dev-1]) return EM_ERR;
+    if (!my_stateled.port[dev].init) return EM_ERR;
     // clang-format on
-    return GpioPortSet(my_stateled.port[dev-1], val);
+    return GpioPortSet(my_stateled.port[dev].port, val);
 }
 
 em_msg stateled_toggle_port(dev_handle_t dev) {
     // clang-format off
-    if (!my_stateled.init[dev-1]) return EM_ERR;
+    if (!my_stateled.port[dev].init) return EM_ERR;
     if (!stateled_port_valid(dev)) return EM_ERR;
     // clang-format on
-    return GpioPortToggle(my_stateled.port[dev-1]);
+    return GpioPortToggle(my_stateled.port[dev].port);
 };
 
 void stateled_iterate(dev_handle_t dev) {
     // clang-format off
-    if (!my_stateled.init[dev-1]) return;
+    if (!my_stateled.port[dev].init) return;
     if (!stateled_port_valid(dev)) return ;
-    if ((my_stateled.port[dev-1] == NULL) || (my_stateled.port[dev-1]->cnt == 0)) return;
+    if ((my_stateled.port[dev].port == NULL) || (my_stateled.port[dev].port->cnt == 0)) return;
     // clang-format on
     static uint8_t idx = 0;
     uint8_t last = idx;
     /* modulo port->cnt (nicht MAX_BUTTON_CNT) -- sonst idx > pin[]-Grenze. */
-    idx = (idx + 1) % my_stateled.port[dev-1]->cnt;
+    idx = (idx + 1) % my_stateled.port[dev].port->cnt;
     stateled_off(dev, last);
     stateled_toggle_pin(dev, idx);
 };
 
 em_msg stateled_on(dev_handle_t dev, uint8_t led_nr) {
     // clang-format off
-    if (!my_stateled.init[dev-1]) return EM_ERR;
+    if (!my_stateled.port[dev].init) return EM_ERR;
     if (!stateled_pin_valid(dev, led_nr)) return EM_ERR;
     // clang-format on
-    return GpioPinWrite(&my_stateled.port[dev-1]->pin[led_nr], true);
+    return GpioPinWrite(&my_stateled.port[dev].port->pin[led_nr], true);
 };
 
 em_msg stateled_off(dev_handle_t dev, uint8_t led_nr) {
     // clang-format off
-    if (!my_stateled.init[dev-1]) return EM_ERR;
+    if (!my_stateled.port[dev].init) return EM_ERR;
     if (!stateled_pin_valid(dev, led_nr)) return EM_ERR;
     // clang-format on
-    return GpioPinWrite(&my_stateled.port[dev-1]->pin[led_nr], false);
+    return GpioPinWrite(&my_stateled.port[dev].port->pin[led_nr], false);
 };
 
 em_msg stateled_toggle_pin(dev_handle_t dev, stateled_e led_nr) {
     // clang-format off
-    if (!my_stateled.init[dev-1]) return EM_ERR;
+    if (!my_stateled.port[dev].init) return EM_ERR;
     if (!stateled_pin_valid(dev, (uint8_t)led_nr)) return EM_ERR;
     // clang-format on
-    return GpioPinToggle(&my_stateled.port[dev-1]->pin[led_nr]);
+    return GpioPinToggle(&my_stateled.port[dev].port->pin[led_nr]);
 };
 
 em_msg stateled_dtoggle_pin(dev_handle_t dev, stateled_e led_nr) {
     // clang-format off
-    if (!my_stateled.init[dev-1]) return EM_ERR;
+    if (!my_stateled.port[dev].init) return EM_ERR;
     if (!stateled_pin_valid(dev, (uint8_t)led_nr)) return EM_ERR;
     // clang-format on
-    GpioPinToggle(&my_stateled.port[dev-1]->pin[led_nr]);
-    return GpioPinToggle(&my_stateled.port[dev-1]->pin[led_nr]);
+    GpioPinToggle(&my_stateled.port[dev].port->pin[led_nr]);
+    return GpioPinToggle(&my_stateled.port[dev].port->pin[led_nr]);
 };
 
 em_msg stateled_all_off(dev_handle_t dev) {
     // clang-format off
-    if (!my_stateled.init[dev-1]) return EM_ERR;
+    if (!my_stateled.port[dev].init) return EM_ERR;
     if (!stateled_port_valid(dev)) return EM_ERR;
     // clang-format on
-    for (uint8_t i = 0; i < my_stateled.port[dev-1]->cnt; i++) {
+    for (uint8_t i = 0; i < my_stateled.port[dev].port->cnt; i++) {
         stateled_off(dev, i);
     }
     return EM_OK;
@@ -190,15 +197,15 @@ em_msg stateled_all_off(dev_handle_t dev) {
 
 void stateled_show(dev_handle_t dev, system_state_e state) {
     // clang-format off
-    if (!my_stateled.init[dev-1]) return;
+    if (!my_stateled.port[dev].init) return;
     if (my_stateled.state==NULL) return;
     if (!stateled_port_valid(dev)) return;
     // clang-format on
-    my_stateled.cnt[dev-1]++;
-    my_stateled.cnt[dev-1] = ((my_stateled.cnt[dev-1]) % my_stateled.cycle_size);
-    bool bstate = (my_stateled.cnt[dev-1] < (my_stateled.cycle_size >> 1));
+    my_stateled.port[dev].cnt++;
+    my_stateled.port[dev].cnt = ((my_stateled.port[dev].cnt) % my_stateled.cycle_size);
+    bool bstate = (my_stateled.port[dev].cnt < (my_stateled.cycle_size >> 1));
     if (state == SYNCHRONIZE_ERROR) {
-        if (my_stateled.cnt[dev-1] == 0) {
+        if (my_stateled.port[dev].cnt == 0) {
             stateled_toggle_port(dev);
         }
     } else if (state >= SYNCHRONIZE) {
@@ -206,7 +213,7 @@ void stateled_show(dev_handle_t dev, system_state_e state) {
             my_stateled.lstate = *my_stateled.state;
             // printf("Ledline Update"NL);
         } else {
-            for (uint8_t i = 0; i < my_stateled.port[dev-1]->cnt; i++) {
+            for (uint8_t i = 0; i < my_stateled.port[dev].port->cnt; i++) {
                 int8_t stateNr = i + my_stateled.lstate.first;
                 if ((stateNr < 0) || (stateNr >= MAX_STATE_CNT)) {
                     continue; /* sonst OOB auf lstate.state[stateNr] */
@@ -217,7 +224,7 @@ void stateled_show(dev_handle_t dev, system_state_e state) {
                 } else if (tState == OFF) {
                     stateled_off(dev, i);
                 } else if (tState == BLINKING) {
-                    GpioPinWrite(&my_stateled.port[dev-1]->pin[i], bstate);
+                    GpioPinWrite(&my_stateled.port[dev].port->pin[i], bstate);
                 }
             }
         }
@@ -226,27 +233,27 @@ void stateled_show(dev_handle_t dev, system_state_e state) {
 
 bool stateled_update(dev_handle_t dev, system_state_e state) {
     // clang-format off
-    if (!my_stateled.init[dev-1]) return false;
+    if (!my_stateled.port[dev].init) return false;
     if (!stateled_port_valid(dev)) return false;
     // clang-format on
-    my_stateled.bli_cnt[dev-1] = 0;
-    my_stateled.cnt[dev-1]++;
-    my_stateled.cnt[dev-1] = ((my_stateled.cnt[dev-1]) % my_stateled.cycle_size);
+    my_stateled.port[dev].bli_cnt = 0;
+    my_stateled.port[dev].cnt++;
+    my_stateled.port[dev].cnt = ((my_stateled.port[dev].cnt) % my_stateled.cycle_size);
     // clang-format off
     if (state == SYNC_RESET) {
         return false;
     }  else if ((state >= SYNCHRONIZE)){
-        if (my_stateled.cnt[dev-1] == 0){
+        if (my_stateled.port[dev].cnt == 0){
             stateled_iterate(dev);
-            my_stateled.bli_cnt[dev-1]++;
+            my_stateled.port[dev].bli_cnt++;
         }
-        if  (my_stateled.bli_cnt[dev-1] == my_stateled.cycle_size){
+        if  (my_stateled.port[dev].bli_cnt == my_stateled.cycle_size){
             stateled_off(dev, 0);
-            my_stateled.bli_cnt[dev-1]  = 0;
+            my_stateled.port[dev].bli_cnt  = 0;
             return true;
         }
    } else if (state == SYNCHRONIZE_ERROR){
-        if (my_stateled.cnt[dev-1] == 0){
+        if (my_stateled.port[dev].cnt == 0){
             stateled_toggle_port(dev);
         }
     }

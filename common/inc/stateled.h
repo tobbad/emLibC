@@ -38,9 +38,10 @@ typedef enum  {     // debug enums
 
 #define OFFSET 8
 typedef enum {
-    STATELED_DEV_NA,
+    STATELED_DEV_NA =-1,
     STATELED_INBUILD,
-    STATELED_EXTERN,
+    STATELED_EXTERN_0,
+    STATELED_EXTERN_1,
     STATELED_CNT,
 } state_led_e;
 
