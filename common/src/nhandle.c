@@ -21,7 +21,17 @@ typedef struct handle_s{
 
 nhandles_t my_handle;
 
+
+em_msg nhandle_check(time_handle_t hdl) {
+     if ((hdl >= 0) && (hdl < NHANDLE_CNT)) {
+        return EM_OK;
+    }
+    return EM_ERR;
+}
+
+
 em_msg   nhandle_init(){
+    if (my_handle.init) return EM_OK;
     my_handle.init = true;
     my_handle.used = 0;
     for (uint8_t i=0;i<NHANDLE_CNT;i++){
@@ -42,6 +52,7 @@ nhandle_t nhandle_search(char *name){
 }
 
 nhandle_t nhandle_single_set(nhandle_t nhdl, char *name){
+    if (nhandle_check(nhdl) == EM_ERR) return NHANDEL_NA;
     if (strcmp(name, my_handle.single[nhdl].name) != 0){
         strcpy(my_handle.single[nhdl].name, name);
     }
@@ -57,6 +68,7 @@ nhandle_t nhandle_new(char *name){
     len = MIN(len, (uint8_t)(NHANDLE_TEXT - 1));
     nhandle_t nhdl = nhandle_search(name);
     if (nhdl !=NHANDEL_NA) return nhdl;
+    if (strlen(name) == 0) return NHANDEL_NA;
     for (nhandle_t hdl = 0; hdl < NHANDLE_CNT; hdl++) {
         if ((my_handle.used & (1 << hdl)) == 0) {
             my_handle.used |= (1 << hdl);
@@ -65,3 +77,14 @@ nhandle_t nhandle_new(char *name){
     }
     return NHANDEL_NA;
 };
+
+em_msg   nhandle_delete(nhandle_t nhdl){
+    em_msg EM_ERR;
+    if (!my_handle.init) return res;
+    if (nhandle_check(nhdl) == EM_ERR) return res;
+    if (my_handle.used & (1U << nhdl)){
+        my_handle.used &= ~(1U << nhdl);
+        res = EM_OK;
+    }
+    return res;
+}
