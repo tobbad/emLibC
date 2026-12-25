@@ -53,10 +53,11 @@ nhandle_t nhandle_search(char *name){
 nhandle_t nhandle_single_set(nhandle_t nhdl, char *name){
     if (nhandle_check(nhdl) == EM_ERR) return NHANDEL_NA;
     if ((!name) || (strlen(name)<1))   return NHANDEL_NA;
-    if (strcmp(name, my_handle.single[nhdl].name) != 0){
-        my_handle.last++;
-        strcpy(my_handle.single[nhdl].name[my_handle.last], name);
-    }
+    for (uint8_t i=0;i<NHANDLE_CNT;i++)
+        if (strcmp(name, my_handle.single[i].name) != 0){
+            my_handle.last++;
+            strcpy(my_handle.single[nhdl].name, name);
+        }
     return my_handle.last;
 }
 

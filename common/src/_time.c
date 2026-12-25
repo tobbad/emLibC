@@ -267,8 +267,9 @@ time_sidx_t time_start(time_handle_t hdl, uint8_t count, uint8_t *ptr, cycle_t *
             len = MIN(len, TIME_MEAS_CHAR_PER_LINE);
             memcpy((uint8_t *)iTime->line, ptr, len);
         } else {
-           iTime->line[0]=  '\0';
-        }
+            size_t len = sprintf((char *)cBuf, "%010ld: ", iTime->tick_start);
+            memcpy(iTime->line, cBuf, len);
+       }
         iTime->line[len] = 0;
         hTime->bytes_cnt += count;
         hTime->running   = true;
