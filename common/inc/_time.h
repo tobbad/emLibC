@@ -17,6 +17,7 @@
 #define TIME_MEAS_CHAR_PER_LINE 20
 #define TIME_DEV_CNT 10
 #define TIME_START_STR_RULES 0
+#define TIME_SUBIDX_ERR -1
 typedef int8_t  time_handle_t;
 typedef int8_t  time_sidx_t;
 
@@ -26,10 +27,10 @@ typedef enum {
     SSSC       = 4, // Store subslot , slot, cycle data in data field
 } mode_e;
 
-void time_init();
+void   time_init();
 time_handle_t time_new(char *name);
-void time_delete(time_handle_t);
-bool time_doLoop_get();
+void   time_delete(time_handle_t);
+bool   time_doLoop_get();
 int64_t time_now_ns(void);
 em_msg time_set_max(time_handle_t hdl, int8_t max);
 int8_t time_get_max(time_handle_t hdl);

@@ -8,7 +8,7 @@
 #include "nhandle.h"
 
 typedef struct sinle_handle_s{
-    char   name[NHANDLE_TEXT];
+    char   name[NHANDLE_TEXT+1];
     int8_t last;
 } single_nhandle_t;
 
@@ -16,6 +16,7 @@ typedef struct sinle_handle_s{
 typedef struct handle_s{
     bool             init;
     uint16_t         used;
+    char line[TIME_MEAS_CHAR_PER_LINE + 1];
     single_nhandle_t single[NHANDLE_CNT];
 } nhandles_t;
 
@@ -52,6 +53,7 @@ nhandle_t nhandle_search(char *name){
 
 nhandle_t nhandle_single_set(nhandle_t nhdl, char *name){
     if (nhandle_check(nhdl) == EM_ERR) return NHANDEL_NA;
+    if ((!name) || (strlen(name)<1))   return NHANDEL_NA;
     if (strcmp(name, my_handle.single[nhdl].name) != 0){
         strcpy(my_handle.single[nhdl].name, name);
     }

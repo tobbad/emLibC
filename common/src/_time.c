@@ -96,16 +96,17 @@ em_msg time_check_hdl(time_handle_t hdl) {
     return EM_ERR;
 }
 
-em_msg time_check_idx(time_subidx_t idx) {
+em_msg time_check_idx(time_sidx_t idx) {
     if ((idx >= 0) && (idx  < TIME_MEAS_CNT)) {
         return EM_OK;
     }
     return EM_ERR;
 }
-em_msg time_search_start_str(char *str) {
+em_msg time_search_start_str(time_handle_t hdl, char *str) {
     em_msg res = EM_ERR;
     if ((!str) || (strlen(str)<1)) return res;
     for (uint8_t idx=0;idx<TIME_MEAS_CNT;idx++){
+        time_single_t *hTime = &_time.time[hdl];
         time_meas_t * iTime = &hTime->measurement[idx];
         if (strcmp(iTime->line, str)){
             return idx;
@@ -139,8 +140,8 @@ void time_init() {
 
 time_handle_t time_new(char *name) {
     // clang-format off
-    if (!name) return -1;
-    if (!_time.init) return -1;
+    if (!name) return EM_ERR;
+    if (!_time.init) return EM_ERR;
     // clang-format on
     uint8_t len = strlen((char *)name);
     /* name-Feld ist LINE_CHAR+1 gross -- nicht darüber hinaus kopieren. */
@@ -236,8 +237,8 @@ void time_reset(time_handle_t hdl) {
 
 time_sidx_t time_start(time_handle_t hdl, uint8_t count, uint8_t *ptr, cycle_t *cycle) {
     // clang-format off
-    if (!_time.init) return;
-    if (time_check_hdl(hdl) == EM_ERR) return;
+    if (!_time.init) return TIME_SUBIDX_ERR;
+    if (time_check_hdl(hdl) == EM_ERR) return TIME_SUBIDX_ERR;
     // clang-format on
     time_single_t * hTime = &_time.time[hdl];
     if (hTime->first_ns < 0) {
@@ -245,7 +246,7 @@ time_sidx_t time_start(time_handle_t hdl, uint8_t count, uint8_t *ptr, cycle_t *
     }
 
     int8_t idx = hTime->idx;
-    int8_t nIdx = time_search_start_str(ptr);
+    int8_t nIdx = time_search_start_str(hdl, (char*) ptr);
 #if TIME_START_STR_RULES==1
     if (time_check_idx(nIdx)==EM_OK) idx = nIdx; // overwrite idx when ptr string matches any entry
 #endif
@@ -277,27 +278,26 @@ time_sidx_t time_start(time_handle_t hdl, uint8_t count, uint8_t *ptr, cycle_t *
 
 time_sidx_t time_stop(time_handle_t hdl, uint8_t *ptr) {
     // clang-format off
-    if (!_time.init) return;
-    if (time_check_hdl(hdl) == EM_ERR) return;
+    if (!ptr) return TIME_SUBIDX_ERR;
+    if (!_time.init) return TIME_SUBIDX_ERR;
+    if (time_check_hdl(hdl) == EM_ERR) return TIME_SUBIDX_ERR;
     // clang-format on
     // Stop ohne Start: start_ns waere veraltet (oder 0) -> keine Messung
     time_single_t * hTime = &_time.time[hdl];
-    if (!hTime->running) return;
+    if (!hTime->running) return TIME_SUBIDX_ERR;
     hTime->running = false;
     int8_t idx = hTime->idx;
 
     if (time_check_idx(idx)) {
-        int8_t nIdx = time_search_start_str(ptr);
+         int8_t nIdx = time_search_start_str(hdl, (char*)ptr);
 #if TIME_START_STR_RULES==1
         if (time_check_idx(nIdx)==EM_OK) idx = nIdx; // overwrite idx when ptr string matches any entry
 #endif
         time_meas_t *iTime = &hTime->measurement[idx];
-        if (ptr != NULL) {
-            uint8_t len = strlen((char *)ptr);
-            len = MIN(len, TIME_MEAS_CHAR_PER_LINE);
-            memcpy((uint8_t *)iTime->line, ptr, len);
-            iTime->line[len] = 0;
-        }
+        uint8_t len = strlen((char *)ptr);
+        len = MIN(len, TIME_MEAS_CHAR_PER_LINE);
+        memcpy((uint8_t *)iTime->line, ptr, len);
+        iTime->line[len] = 0;
         iTime->duration_ns = NOW-iTime->start_ns;
  #ifndef TIME_USE_SYSTICK
         if (iTime->duration_ns < 0) { // CYCCNT uebergelaufen
