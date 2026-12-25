@@ -246,10 +246,10 @@ time_sidx_t time_start(time_handle_t hdl, uint8_t count, uint8_t *ptr, cycle_t *
 
     int8_t idx = hTime->idx;
     int8_t nIdx = time_search_start_str(ptr);
-#if 0
-    if (nIdx >=0 ) idx = nIdx; // overwrite idx when start string matches stick to that idx
+#if TIME_START_STR_RULES==1
+    if (time_check_idx(nIdx)==EM_OK) idx = nIdx; // overwrite idx when ptr string matches any entry
 #endif
-    if (idx >= 0) {
+    if (time_check_idx(idx==EM_OK)) {
         uint8_t len;
         time_meas_t * iTime = &hTime->measurement[idx];
         iTime->start_ns      = NOW;
@@ -288,7 +288,7 @@ time_sidx_t time_stop(time_handle_t hdl, uint8_t *ptr) {
 
     if (time_check_idx(idx)) {
         int8_t nIdx = time_search_start_str(ptr);
-#if 0
+#if TIME_START_STR_RULES==1
         if (time_check_idx(nIdx)==EM_OK) idx = nIdx; // overwrite idx when ptr string matches any entry
 #endif
         time_meas_t *iTime = &hTime->measurement[idx];

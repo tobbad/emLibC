@@ -16,6 +16,7 @@
 #endif
 #define TIME_MEAS_CHAR_PER_LINE 20
 #define TIME_DEV_CNT 10
+#define TIME_START_STR_RULES 0
 typedef int8_t  time_handle_t;
 typedef int8_t  time_sidx_t;
 
