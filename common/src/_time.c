@@ -272,7 +272,7 @@ time_sidx_t time_start(time_handle_t hdl, uint8_t count, uint8_t *ptr, cycle_t *
         hTime->bytes_cnt += count;
         hTime->running   = true;
     }
-    return idx; // start measurment on this idx
+    return idx; // start measurement on this idx
 }
 
 time_sidx_t time_stop(time_handle_t hdl, uint8_t *ptr) {
