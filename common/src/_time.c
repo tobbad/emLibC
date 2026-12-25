@@ -249,7 +249,7 @@ time_sidx_t time_start(time_handle_t hdl, uint8_t count, uint8_t *ptr, cycle_t *
 #if TIME_START_STR_RULES==1
     if (time_check_idx(nIdx)==EM_OK) idx = nIdx; // overwrite idx when ptr string matches any entry
 #endif
-    if (time_check_idx(idx==EM_OK)) {
+    if (time_check_idx(idx) == EM_OK) {
         uint8_t len;
         time_meas_t * iTime = &hTime->measurement[idx];
         iTime->start_ns      = NOW;
@@ -266,7 +266,7 @@ time_sidx_t time_start(time_handle_t hdl, uint8_t count, uint8_t *ptr, cycle_t *
             len = MIN(len, TIME_MEAS_CHAR_PER_LINE);
             memcpy((uint8_t *)iTime->line, ptr, len);
         } else {
-            len = 0;
+           iTime->line[0]=  '\0';
         }
         iTime->line[len] = 0;
         hTime->bytes_cnt += count;
