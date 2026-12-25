@@ -52,7 +52,7 @@ typedef struct time_single_s {
     int32_t  bytes_cnt;
     mode_e   mode;
     bool     isTimeMeasure;
-    char     name[LINE_CHAR];
+    char     name[LINE_CHAR+1];
     bool     running; // time_start() ohne time_stop()
 } time_single_t;
 
@@ -143,8 +143,8 @@ time_handle_t time_new(char *name) {
     if (!_time.init) return -1;
     // clang-format on
     uint8_t len = strlen((char *)name);
-    /* name-Feld ist LINE_CHAR gross -- nicht darüber hinaus kopieren. */
-    len = MIN(len, (uint8_t)(LINE_CHAR - 1));
+    /* name-Feld ist LINE_CHAR+1 gross -- nicht darüber hinaus kopieren. */
+    len = MIN(len, (uint8_t)(LINE_CHAR ));
     for (uint8_t hdl = 0; hdl < TIME_DEV_CNT; hdl++) {
         if ((_time.used & (1 << hdl)) == 0) {
             _time.used |= (1 << hdl);
