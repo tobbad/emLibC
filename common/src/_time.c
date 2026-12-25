@@ -96,6 +96,24 @@ em_msg time_check_hdl(time_handle_t hdl) {
     return EM_ERR;
 }
 
+em_msg time_check_idx(time_subidx_t idx) {
+    if ((idx >= 0) && (idx  < TIME_MEAS_CNT)) {
+        return EM_OK;
+    }
+    return EM_ERR;
+}
+em_msg time_search_start_str(char *str) {
+    em_msg res = EM_ERR;
+    if ((!str) || (strlen(str)<1)) return res;
+    for (uint8_t idx=0;idx<TIME_MEAS_CNT;idx++){
+        time_meas_t * iTime = &hTime->measurement[idx];
+        if (strcmp(iTime->line, str)){
+            return idx;
+        }
+    }
+    return res;
+}
+
 void time_init() {
 #ifndef TIME_USE_SYSTICK
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
@@ -216,7 +234,7 @@ void time_reset(time_handle_t hdl) {
     hTime->maxBaud_ns = -1;
 }
 
-void time_start(time_handle_t hdl, uint8_t count, uint8_t *ptr, cycle_t *cycle) {
+time_sidx_t time_start(time_handle_t hdl, uint8_t count, uint8_t *ptr, cycle_t *cycle) {
     // clang-format off
     if (!_time.init) return;
     if (time_check_hdl(hdl) == EM_ERR) return;
@@ -227,16 +245,9 @@ void time_start(time_handle_t hdl, uint8_t count, uint8_t *ptr, cycle_t *cycle) 
     }
 
     int8_t idx = hTime->idx;
+    int8_t nIdx = time_search_start_str(ptr);
 #if 0
-    if ((hTime->isTimeMeasure) && ptr){
-        for (uint8_t i=0;i<TIME_MEAS_CNT;i++){
-            time_meas_t * iTime = &hTime->measurement[i];
-            if (strlen(iTime->line)==0) continue;
-            if (strcmp((char*)ptr, iTime->line)==0){
-                idx = i;
-            }
-        }
-    }
+    if (nIdx >=0 ) idx = nIdx; // overwrite idx when start string matches stick to that idx
 #endif
     if (idx >= 0) {
         uint8_t len;
@@ -261,9 +272,10 @@ void time_start(time_handle_t hdl, uint8_t count, uint8_t *ptr, cycle_t *cycle) 
         hTime->bytes_cnt += count;
         hTime->running   = true;
     }
+    return idx; // start measurment on this idx
 }
 
-void time_stop(time_handle_t hdl, uint8_t *ptr) {
+time_sidx_t time_stop(time_handle_t hdl, uint8_t *ptr) {
     // clang-format off
     if (!_time.init) return;
     if (time_check_hdl(hdl) == EM_ERR) return;
@@ -272,8 +284,14 @@ void time_stop(time_handle_t hdl, uint8_t *ptr) {
     time_single_t * hTime = &_time.time[hdl];
     if (!hTime->running) return;
     hTime->running = false;
-    if (hTime->idx >= 0) {
-        time_meas_t *iTime = &hTime->measurement[hTime->idx];
+    int8_t idx = hTime->idx;
+
+    if (time_check_idx(idx)) {
+        int8_t nIdx = time_search_start_str(ptr);
+#if 0
+        if (time_check_idx(nIdx)==EM_OK) idx = nIdx; // overwrite idx when ptr string matches any entry
+#endif
+        time_meas_t *iTime = &hTime->measurement[idx];
         if (ptr != NULL) {
             uint8_t len = strlen((char *)ptr);
             len = MIN(len, TIME_MEAS_CHAR_PER_LINE);
@@ -306,6 +324,7 @@ void time_stop(time_handle_t hdl, uint8_t *ptr) {
             _time.doLoop = false;
         }
     }
+    return  idx;
 }
 
 bool time_doLoop_get() { return _time.doLoop; };

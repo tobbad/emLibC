@@ -17,6 +17,7 @@
 #define TIME_MEAS_CHAR_PER_LINE 20
 #define TIME_DEV_CNT 10
 typedef int8_t  time_handle_t;
+typedef int8_t  time_sidx_t;
 
 typedef enum {
     ONESHOT    = 1,
@@ -34,9 +35,9 @@ int8_t time_get_max(time_handle_t hdl);
 bool   time_doLoop_get();
 em_msg time_set_mode(time_handle_t hdl, mode_e mode);
 mode_e time_get_mode(time_handle_t hdl);
-void time_reset(time_handle_t hdl);
-void time_start(time_handle_t hdl, uint8_t count, uint8_t *ptr, cycle_t *cycle);
-void time_stop(time_handle_t hdl, uint8_t *ptr);
-void time_print(time_handle_t hdl, char *titel, bool python, bool timing);
+void   time_reset(time_handle_t hdl);
+time_sidx_t time_start(time_handle_t hdl, uint8_t count, uint8_t *ptr, cycle_t *cycle);
+time_sidx_t time_stop(time_handle_t hdl, uint8_t *ptr);
+void   time_print(time_handle_t hdl, char *titel, bool python, bool timing);
 
 #endif /* COMMON_INC__TIME_H_ */
